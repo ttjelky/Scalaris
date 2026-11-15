@@ -1,12 +1,48 @@
+<div align="center">
+
+<img src="frontend/src/assets/scalaris-logo.svg" width="96" alt="Scalaris logo" />
+
 # Scalaris
 
-Social map app for organizing activities with friends — activities, game zones, quests, real-time notifications, and friend management on an interactive Leaflet map.
+**A social map for spontaneous activities with people nearby.**
+
+Open the map, see who around you is up for something right now, and start a meetup, a run, a game zone or a quest in a minute — everyone joins in real time.
+
+🥉 **3rd place** at the final of the All-Ukrainian Team Programming Tournament 2026 (Star for Life Ukraine) — built in **5 days** at the tournament camp in the Carpathians.
+
+[Case study](https://ttjelky.github.io/portfolio/en/work/scalaris/)
+
+<img src="screenshots/map.jpg" width="100%" alt="Map with clusters of people nearby" />
+
+</div>
+
+## Features
+
+- **People nearby** — PostGIS finds users within 5 km; the map shows who is ready to join right now
+- **Four kinds of activity**
+  - *Gathering* — meet at a point on the map
+  - *Cross* — a running route built from checkpoints
+  - *Game zone* — an area with a geofence and a radius
+  - *Quest* — whoever covers the most kilometres in the time limit wins
+- **Custom clustering** — when avatars pile up they merge into counted clusters
+- **Real time** — invitations, positions and notifications over WebSockets (Django Channels + Redis)
+- **Friends and privacy** — friend requests, hide yourself from the map, show yourself to friends only, block or report users
+- **Sign-in** — email + password with reset by email, or Discord OAuth2
+- **Mobile-first UI** — designed for people outdoors, not at a desk
+
+## Screenshots
+
+| People nearby | Creating a run |
+|:-:|:-:|
+| <img src="screenshots/nearby.jpg" alt="People nearby list" /> | <img src="screenshots/cross.jpg" alt="Creating a run with checkpoints" /> |
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ttjelky/ttjelky/main/assets/Scalaris_screen.png" width="720" alt="Scalaris screenshot"/>
+  <img src="screenshots/mobile-map.jpg" width="220" alt="Map on a phone" />
+  &nbsp;
+  <img src="screenshots/mobile-quest.jpg" width="220" alt="Creating a quest" />
+  &nbsp;
+  <img src="screenshots/mobile-zone.jpg" width="220" alt="Game zone with a geofence" />
 </p>
-
-> 🥉 **3rd place** at the SFLU 2026 All-Ukrainian team programming tournament — built in 5 days at the Ukraine Tech Camp by the Vector team. Since then, Scalaris is developed by [Oleksii Bezklynskyi](https://github.com/ttjelky).
 
 ---
 
@@ -377,9 +413,15 @@ Backend allows `https://localhost:5174` and `https://127.0.0.1:5174` by default.
 
 ---
 
-## Authors
+## Team
 
-Built by **Oleksii Bezklynskyi** (team lead), **Serhii Deineha** and **Artem Tsvelyh** at the SFLU 2026 Ukraine Tech Camp. Maintained by Oleksii Bezklynskyi.
+Built in 5 days at the All-Ukrainian Team Programming Tournament 2026 final:
+
+- **[Oleksii Bezklynskyi](https://github.com/ttjelky)** — team lead, ~50% of the code, design, logo and technical decisions
+- **Serhii Deineha** ([@dergo0-0](https://github.com/dergo0-0))
+- **Artem Tsvelykh** ([@TrrippleV](https://github.com/TrrippleV))
+
+Maintained by Oleksii Bezklynskyi.
 
 ## License
 

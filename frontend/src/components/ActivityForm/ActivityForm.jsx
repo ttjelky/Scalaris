@@ -3,6 +3,7 @@ import L from 'leaflet';
 import api from '../../api/axios';
 import { getFriends } from '../../api/friends';
 import styles from './ActivityForm.module.css';
+import { TILE_MAX_ZOOM, TILE_URL } from '../Map/tiles';
 
 function ErrorIcon() {
   return (
@@ -69,8 +70,8 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
       attributionControl: false,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
+    L.tileLayer(TILE_URL, {
+      maxZoom: TILE_MAX_ZOOM,
     }).addTo(mapRef.current);
 
     if (initialPosition) placeMarker(initialPosition);

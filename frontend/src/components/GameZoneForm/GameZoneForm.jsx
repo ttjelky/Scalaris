@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import api from '../../api/axios';
 import styles from './GameZoneForm.module.css';
+import { TILE_MAX_ZOOM, TILE_URL } from '../Map/tiles';
 
 const MIN_RADIUS = 20;
 const MAX_RADIUS = 500;
@@ -73,8 +74,8 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
       attributionControl: false,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
+    L.tileLayer(TILE_URL, {
+      maxZoom: TILE_MAX_ZOOM,
     }).addTo(mapRef.current);
 
     if (initialPosition) {

@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 
 import styles from './MapView.module.css';
 import { ownIcon } from './icons';
+import { TILE_ATTRIBUTION, TILE_MAX_ZOOM, TILE_URL } from './tiles';
 import { RecenterOnMove, ZoomWatcher } from './MapControls';
 import ZonesLayer from './ZonesLayer';
 import GatheringLayer from './GatheringLayer';
@@ -56,8 +57,10 @@ const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, 
         className={className || styles.map}
       >
         <TileLayer
-          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+          url={TILE_URL}
+          attribution={TILE_ATTRIBUTION}
+          maxZoom={TILE_MAX_ZOOM}
+          className={styles.tiles}
         />
         <ZoomWatcher onZoomChange={setZoom} />
         <Marker position={position} icon={ownIcon} />
