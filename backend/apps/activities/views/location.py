@@ -1,17 +1,23 @@
+from datetime import timedelta
 from typing import Any
 
 from django.contrib.gis.db.models.functions import Distance
-from django.contrib.gis.geos import Point
 from django.contrib.gis.measure import D
+from django.db.models import Q
+from django.utils import timezone
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.users.privacy import relations_for, snap
 from apps.users.serializers import UserPublicSerializer
-from apps.users.models import Block
-from ..models import Activity, HiddenActivity, Invitation, Location
-from ..permissions import IsCreatorOrReadOnly
-from ..serializers import ActivityListSerializer, ActivitySerializer, LocationSerializer
+from ..models import Location
+from ..serializers import LocationSerializer
+from .activity import parse_geo_params
+
+# Людей, які не оновлювали позицію довше за це, на карті не показуємо:
+# точка тижневої давнини — це не «поруч», а слід, де людина буває.
+NEARBY_FRESHNESS = timedelta(minutes=30)
 
 
 class LocationViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
@@ -41,40 +47,44 @@ class LocationViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets
 
     @action(detail=False, methods=['get'], url_path='nearby')
     def nearby(self, request):
-        """Повертає користувачів поруч, які мають карту увімкненою."""
-        try:
-            lat = float(request.query_params['lat'])
-            lng = float(request.query_params['lng'])
-            radius_km = float(request.query_params.get('radius', 5))
-        except (KeyError, ValueError):
-            return Response(
-                {'detail': 'Потрібні числові параметри lat, lng (radius — опційний, км)'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        """Люди поруч, які зараз ділляться позицією.
 
-        my_point = Point(lng, lat, srid=4326)
-
-        blocked_ids = Block.objects.filter(blocker=request.user).values_list('blocked_id', flat=True)
-        blocked_by_ids = Block.objects.filter(blocked=request.user).values_list('blocker_id', flat=True)
-        excluded_ids = set(blocked_ids) | set(blocked_by_ids)
+        Захист приватності:
+          • радіус обрізано до 10 км, позиції старші за 30 хв не віддаються;
+          • «невидимі» (вимкнули карту або сховались на час) не потрапляють;
+          • заблоковані в будь-який бік не бачать одне одного;
+          • незнайомцям, які обрали «приблизну позицію», віддаємо точку на сітці ~200 м,
+            а відстань — округлену до 100 м.
+        """
+        point, radius_km = parse_geo_params(request)
+        rel = relations_for(request)
+        now = timezone.now()
 
         locations = (
             Location.objects.filter(
+                user__is_active=True,
                 user__is_visible_on_map=True,
-                point__distance_lte=(my_point, D(km=radius_km)),
+                updated_at__gte=now - NEARBY_FRESHNESS,
+                point__distance_lte=(point, D(km=radius_km)),
             )
+            .filter(Q(user__hidden_until__isnull=True) | Q(user__hidden_until__lte=now))
             .exclude(user=request.user)
-            .exclude(user_id__in=excluded_ids)
+            .exclude(user_id__in=rel.blocking_ids | rel.blocked_by_ids)
             .select_related('user')
+            .annotate(distance=Distance('point', point))
+            .order_by('distance')
         )
 
-        data = [
-            {
-                **UserPublicSerializer(loc.user).data,
-                'latitude': loc.point.y,
-                'longitude': loc.point.x,
+        data = []
+        for loc in locations:
+            exact = rel.sees_exact_location(loc.user)
+            meters = loc.distance.m
+            data.append({
+                **UserPublicSerializer(loc.user, context={'request': request}).data,
+                'latitude': loc.point.y if exact else snap(loc.point.y),
+                'longitude': loc.point.x if exact else snap(loc.point.x),
+                'is_approximate': not exact,
+                'distance_m': round(meters) if exact else int(round(meters / 100) * 100),
                 'is_online': loc.is_online(),
-            }
-            for loc in locations
-        ]
+            })
         return Response(data)

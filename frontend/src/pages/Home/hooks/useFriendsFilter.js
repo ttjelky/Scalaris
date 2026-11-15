@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getFriends } from '../../../api/friends';
+import { t } from '../../../i18n';
 
 /**
  * Owns the "nearby users" filtering side of the sheet: the friends list,
@@ -56,11 +57,11 @@ export default function useFriendsFilter({ nearbyUsers, ongoingActivity, hideNon
   const nearbyCount = useMemo(() => nearbyUsersFiltered.length, [nearbyUsersFiltered]);
 
   const filterLabel = hideNonParticipants && friendsOnly
-    ? 'Друзі · Учасники'
+    ? t('Друзі · Учасники')
     : hideNonParticipants
-      ? 'Учасники'
+      ? t('Учасники')
       : friendsOnly
-        ? 'Лише друзі'
+        ? t('Лише друзі')
         : null;
 
   return {

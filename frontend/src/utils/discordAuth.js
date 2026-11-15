@@ -40,9 +40,38 @@ export function redirectToDiscordAuthorize({ scope = 'identify email' } = {}) {
 
   const redirectUri = getDiscordRedirectUri();
   const url = new URL('https://discord.com/api/oauth2/authorize');
+  // state — одноразовий випадковий рядок: колбек прийме код, лише якщо state
+  // збігається з тим, що ми самі згенерували. Інакше сторонній сайт міг би
+  // підсунути свій код і залогінити жертву у свій акаунт (login CSRF).
+  url.searchParams.set('state', createDiscordState());
   url.searchParams.set('client_id', clientId);
   url.searchParams.set('redirect_uri', redirectUri);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('scope', scope);
   window.location.href = url.toString();
+}
+
+const STATE_KEY = 'scalaris:discord_state';
+
+function createDiscordState() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const state = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  try {
+    sessionStorage.setItem(STATE_KEY, state);
+  } catch {
+    // без sessionStorage вхід через Discord не пройде перевірку — це безпечніше
+  }
+  return state;
+}
+
+/** Чи збігається state з колбеку з тим, що ми згенерували (одноразово). */
+export function verifyDiscordState(state) {
+  try {
+    const expected = sessionStorage.getItem(STATE_KEY);
+    sessionStorage.removeItem(STATE_KEY);
+    return Boolean(state && expected && state === expected);
+  } catch {
+    return false;
+  }
 }

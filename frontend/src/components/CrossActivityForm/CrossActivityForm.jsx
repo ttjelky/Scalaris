@@ -1,10 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import L from 'leaflet';
+import { TILE_MAX_ZOOM, TILE_URL, ACCENT, checkpointPickerIcon } from '../../lib/mapTiles';
 import api from '../../api/axios';
 import { getFriends } from '../../api/friends';
-import styles from './CrossActivityForm.module.css';
-import { TILE_MAX_ZOOM, TILE_URL } from '../Map/tiles';
+// Усі чотири форми активностей мають один вигляд — стилі спільні
+import styles from '../../styles/sheetForm.module.css';
+import { mapActivityErrors } from '../../utils/formErrors';
 
+import { t } from '../../i18n';
 function ErrorIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style={{ flexShrink: 0 }}>
@@ -15,9 +18,10 @@ function ErrorIcon() {
   );
 }
 
+// Пастелі бренду по колу: лайм, блакитний, персиковий, ліловий, рожевий
 const CHECKPOINT_COLORS = [
-  '#c6ff3d', '#ff6b6b', '#4ecdc4', '#a78bfa',
-  '#f59e0b', '#ec4899', '#10b981', '#6366f1',
+  '#c6f135', '#c2effd', '#feedd5', '#d4d5ec',
+  '#f4c1cf', '#e3f5a6', '#9fe3f7', '#fbd9a8',
 ];
 
 export default function CrossActivityForm({ initialPosition, nearbyUsers = [], onCancel, onCreated }) {
@@ -57,19 +61,8 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
   const placeCheckpointMarker = useCallback((cp, index) => {
     if (!mapRef.current) return null;
     const color = CHECKPOINT_COLORS[index % CHECKPOINT_COLORS.length];
-    const icon = L.divIcon({
-      className: '',
-      html: `<div style="
-        width:28px;height:28px;border-radius:50%;
-        background:${color};border:3px solid #fff;
-        box-shadow:0 2px 8px rgba(0,0,0,0.3);
-        display:flex;align-items:center;justify-content:center;
-        font-weight:800;font-size:12px;color:#0b0b0c;
-      ">${index + 1}</div>`,
-      iconSize: [28, 28],
-      iconAnchor: [14, 14],
-    });
-    const marker = L.marker([cp.latitude, cp.longitude], { draggable: true, icon }).addTo(mapRef.current);
+    const icon = checkpointPickerIcon(index, color);
+    const marker = L.marker([cp.latitude, cp.longitude], { draggable: true, ...(icon ? { icon } : {}) }).addTo(mapRef.current);
     marker.on('dragend', (e) => {
       const pos = e.target.getLatLng();
       setCheckpoints((prev) => {
@@ -89,7 +82,7 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
     if (cps.length >= 2) {
       polylineRef.current = L.polyline(
         cps.map((c) => [c.latitude, c.longitude]),
-        { color: '#c6ff3d', weight: 3, dashArray: '8 8', opacity: 0.8 }
+        { color: ACCENT, weight: 3, dashArray: '8 8', opacity: 0.9 }
       ).addTo(mapRef.current);
     }
   }, []);
@@ -131,6 +124,8 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
       markersRef.current = [];
       polylineRef.current = null;
     };
+  // карту створюємо один раз на монтування; початкова позиція далі не змінюється
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -155,10 +150,10 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
 
   const validate = () => {
     const errs = {};
-    if (selectedParticipants.length < 1) errs.participants = 'Обери хоча б одного учасника.';
-    if (selectedParticipants.length > 8) errs.participants = 'Максимум 8 учасників.';
-    if (checkpoints.length < 2) errs.checkpoints = 'Потрібно мінімум 2 чекпоїнти (натисни на карту).';
-    if (!noTimeLimit && durationMinutes < 1) errs.duration = 'Мінімальна тривалість — 1 хвилина.';
+    if (selectedParticipants.length < 1) errs.participants = t('Обери хоча б одного учасника.');
+    if (selectedParticipants.length > 8) errs.participants = t('Максимум 8 учасників.');
+    if (checkpoints.length < 2) errs.checkpoints = t('Потрібно мінімум 2 чекпоінти — торкнись карти.');
+    if (!noTimeLimit && durationMinutes < 1) errs.duration = t('Мінімальна тривалість — 1 хвилина.');
     setClientErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -171,7 +166,7 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
     setSubmitting(true);
     try {
       const body = {
-        title: 'Крос',
+        title: t('Крос'),
         category: 'cross',
         latitude: checkpoints[0].latitude,
         longitude: checkpoints[0].longitude,
@@ -190,11 +185,10 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
       const { data } = await api.post('/activities/', body);
       if (onCreated) onCreated(data);
     } catch (err) {
-      if (err?.response?.data) {
-        setErrors(err.response.data);
-      } else {
-        setErrors({ non_field_errors: ['Неочікувана помилка. Спробуйте пізніше.'] });
-      }
+      // помилки — під свої поля; решта — одним рядком над кнопками
+      const { fields, general } = mapActivityErrors(err);
+      setClientErrors((prev) => ({ ...prev, ...fields }));
+      setErrors(general);
     } finally {
       setSubmitting(false);
     }
@@ -203,7 +197,8 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
       <div className={styles.field}>
-        <label>Маршрут кросу * (натисни на карту, щоб додати чекпоїнт)</label>
+        <label>{t('Маршрут')}</label>
+        <p className={styles.hint}>{t('Торкнись карти, щоб додати чекпоінт. Мінімум два, тягни, щоб посунути.')}</p>
         <div className={styles.mapPreview} ref={mapContainerRef} />
         {checkpoints.length > 0 && (
           <div className={styles.checkpointList}>
@@ -218,7 +213,7 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
                   type="button"
                   className={styles.checkpointRemove}
                   onClick={() => removeCheckpoint(i)}
-                  aria-label={`Видалити чекпоїнт ${i + 1}`}
+                  aria-label={t('Видалити чекпоінт {n}', { n: i + 1 })}
                 >
                   ×
                 </button>
@@ -232,14 +227,14 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
       </div>
 
       <div className={styles.field}>
-        <label>Тривалість (хв)</label>
+        <label>{t('Тривалість')}</label>
         <label className={styles.noTimeLimitToggle}>
           <input
             type="checkbox"
             checked={noTimeLimit}
             onChange={(e) => setNoTimeLimit(e.target.checked)}
           />
-          Без обмеження часу
+          {t('Без обмеження часу')}
         </label>
         {!noTimeLimit && (
           <>
@@ -251,7 +246,7 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
                   className={`${styles.durationPill} ${durationMinutes === m ? styles.durationPillActive : ''}`}
                   onClick={() => setDurationMinutes(m)}
                 >
-                  {m >= 60 ? `${m / 60}год` : `${m}хв`}
+                  {m >= 60 ? t('{n} год', { n: m / 60 }) : t('{n} хв', { n: m })}
                 </button>
               ))}
             </div>
@@ -271,29 +266,30 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
       </div>
 
       <div className={styles.field}>
-        <label>Учасники (1–8)</label>
+        <label>{t('Учасники')}</label>
+        <p className={styles.hint}>{t('Від 1 до 8 — друзі або люди поруч.')}</p>
         <div className={styles.filterToggle}>
           <button
             type="button"
             className={`${styles.filterBtn} ${participantFilter === 'all' ? styles.filterBtnActive : ''}`}
             onClick={() => setParticipantFilter('all')}
           >
-            Усі
+            {t('Усі')}
           </button>
           <button
             type="button"
             className={`${styles.filterBtn} ${participantFilter === 'friends' ? styles.filterBtnActive : ''}`}
             onClick={() => setParticipantFilter('friends')}
           >
-            Друзі
+            {t('Друзі')}
           </button>
         </div>
         <div className={styles.participantsList}>
           {displayedUsers.length === 0 && (
             <div className={styles.empty}>
               {participantFilter === 'friends'
-                ? 'Немає друзів поруч'
-                : 'Немає доступних користувачів поруч'}
+                ? t('Немає друзів поруч')
+                : t('Немає доступних користувачів поруч')}
             </div>
           )}
           {displayedUsers.map((u) => {
@@ -320,19 +316,13 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
       </div>
 
       {errors && (
-        <div className={styles.serverErrors}>
-          {typeof errors === 'string'
-            ? <div>{errors}</div>
-            : Object.entries(errors).map(([k, v]) => (
-                <div key={k}><strong>{k}:</strong> {Array.isArray(v) ? v.join('; ') : typeof v === 'object' ? Object.values(v).join('; ') : String(v)}</div>
-              ))}
-        </div>
+        <div className={styles.serverErrors} role="alert">{errors}</div>
       )}
 
       <div className={styles.actions}>
-        <button type="button" onClick={onCancel} className={styles.cancelBtn}>Скасувати</button>
+        <button type="button" onClick={onCancel} className={styles.cancelBtn}>{t('Скасувати')}</button>
         <button type="submit" className={styles.submitBtn} disabled={submitting}>
-          {submitting ? 'Створюємо…' : 'Створити крос'}
+          {submitting ? t('Створюємо…') : t('Створити крос')}
         </button>
       </div>
     </form>

@@ -9,6 +9,7 @@ import {
 import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
 import styles from './FriendActionButton.module.css';
 
+import { t } from '../../i18n';
 export default function FriendActionButton({ userId, friendshipStatus, friendRequestId, onStatusChange }) {
   const [status, setStatus] = useState(friendshipStatus || 'none');
   const [requestId, setRequestId] = useState(friendRequestId);
@@ -34,7 +35,7 @@ export default function FriendActionButton({ userId, friendshipStatus, friendReq
       const { data } = await sendFriendRequest(userId);
       updateStatus(data.friendship_status || 'request_sent', data.friend_request_id ?? null);
     } catch {
-      setError('Не вдалося надіслати запит.');
+      setError(t('Не вдалося надіслати запит.'));
     } finally {
       setLoading(false);
     }
@@ -48,7 +49,7 @@ export default function FriendActionButton({ userId, friendshipStatus, friendReq
       await acceptFriendRequest(requestId);
       updateStatus('friends', null);
     } catch {
-      setError('Не вдалося прийняти запит.');
+      setError(t('Не вдалося прийняти запит.'));
     } finally {
       setLoading(false);
     }
@@ -62,7 +63,7 @@ export default function FriendActionButton({ userId, friendshipStatus, friendReq
       await rejectFriendRequest(requestId);
       updateStatus('none', null);
     } catch {
-      setError('Не вдалося скасувати запит.');
+      setError(t('Не вдалося скасувати запит.'));
     } finally {
       setLoading(false);
     }
@@ -75,24 +76,24 @@ export default function FriendActionButton({ userId, friendshipStatus, friendReq
       await removeFriend(userId);
       updateStatus('none', null);
     } catch {
-      setError('Не вдалося видалити з друзів.');
+      setError(t('Не вдалося видалити з друзів.'));
     } finally {
       setLoading(false);
       setConfirmingRemove(false);
     }
   };
 
-  let buttonLabel = 'Додати в друзі';
+  let buttonLabel = t('Додати в друзі');
   let buttonClass = styles.primary;
   let onClick = onSendRequest;
   let disabled = loading;
 
   if (status === 'request_sent') {
-    buttonLabel = loading ? 'Скасовуємо…' : 'Запит надіслано';
+    buttonLabel = loading ? t('Скасовуємо…') : t('Запит надіслано');
     buttonClass = styles.pending;
     onClick = onCancelRequest;
   } else if (status === 'request_received') {
-    buttonLabel = loading ? 'Приймаємо…' : 'Прийняти запит';
+    buttonLabel = loading ? t('Приймаємо…') : t('Прийняти запит');
     buttonClass = styles.primary;
     onClick = onAcceptRequest;
   } else if (status === 'friends') {
@@ -107,7 +108,7 @@ export default function FriendActionButton({ userId, friendshipStatus, friendReq
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          Друг
+          {t('Друг')}
         </div>
         <button
           className={styles.removeFriend}
@@ -115,15 +116,15 @@ export default function FriendActionButton({ userId, friendshipStatus, friendReq
           type="button"
           disabled={loading}
         >
-          {loading ? 'Видаляємо…' : 'Видалити з друзів'}
+          {loading ? t('Видаляємо…') : t('Видалити з друзів')}
         </button>
 
         {confirmingRemove && createPortal(
           <ConfirmDialog
-            title="Видалити з друзів?"
-            text="Ви більше не будете бачити одне одного у списку друзів. Надіслати запит повторно можна буде будь-коли."
-            confirmLabel="Так, видалити"
-            loadingLabel="Видаляємо…"
+            title={t('Видалити з друзів?')}
+            text={t('Ви більше не будете бачити одне одного у списку друзів. Надіслати запит повторно можна буде будь-коли.')}
+            confirmLabel={t('Так, видалити')}
+            loadingLabel={t('Видаляємо…')}
             loading={loading}
             onConfirm={onRemoveFriend}
             onCancel={() => setConfirmingRemove(false)}
@@ -133,7 +134,7 @@ export default function FriendActionButton({ userId, friendshipStatus, friendReq
       </div>
     );
   } else if (loading) {
-    buttonLabel = 'Надсилаємо…';
+    buttonLabel = t('Надсилаємо…');
   }
 
   return (
@@ -158,7 +159,7 @@ export default function FriendActionButton({ userId, friendshipStatus, friendReq
           type="button"
           disabled={loading}
         >
-          Відхилити
+          {t('Відхилити')}
         </button>
       )}
     </div>

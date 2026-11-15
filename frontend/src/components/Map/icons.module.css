@@ -1,175 +1,160 @@
-/* Leaflet gives div-icons a default white box + border — strip that so
-   only our custom dot styling below is visible. */
+/* ── Маркери на карті ───────────────────────────────────────────────────
+   Лайм — «я» і «ціль» (моя позиція, точка збору, поточний чекпоінт);
+   люди — аватари в білій рамці; скупчення — чорні кола з числом. */
+
+/* Leaflet дає div-іконкам білий квадрат із рамкою — прибираємо */
 :global(.leaflet-dot-icon),
 :global(.leaflet-avatar-icon) {
   background: transparent;
   border: none;
 }
 
+/* моя позиція: лаймова крапка в чорному кільці з м'яким ореолом, що «дихає» */
 .ownMarker {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: var(--color-accent, #c6ff3d);
-  border: 3px solid var(--color-ink, #0b0b0c);
-  box-shadow: 0 0 0 5px rgba(198, 255, 61, 0.3);
+  background: var(--accent);
+  border: 3px solid #121212;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent);
+  animation: own-breathe 2.4s var(--ease-in-out) infinite alternate;
 }
 
-/* Nearby person marker — shows their avatar photo in a round frame.
-   Sizing comes from the divIcon's iconSize (PERSON_AVATAR_SIZE /
-   ACCEPTED_AVATAR_SIZE in icons.js), so this fills 100% of that box. */
+@keyframes own-breathe {
+  to { box-shadow: 0 0 0 11px color-mix(in srgb, var(--accent) 12%, transparent); }
+}
+
+/* людина поруч — аватар у кружечку; розмір задає iconSize у icons.js */
 .personAvatarWrap {
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
   overflow: hidden;
-  background: var(--color-ink, #0b0b0c);
-  border: 2px solid #ffffff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2.5px solid #fff;
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
 }
 
-/* Nearby person who accepted the current "Збір" invite — accent ring so
-   they visually stand apart from plain nearby users. */
+/* прийняв запрошення на поточний збір — лаймове кільце */
 .personAvatarAccepted {
-  border: 3px solid var(--color-accent, #c6ff3d);
-  box-shadow: 0 2px 8px rgba(198, 255, 61, 0.5);
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 0 3px #121212, var(--shadow-sm);
 }
 
 .personAvatarImg {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
 }
 
-/* Shown when a person has no avatar set, or their photo fails to load
-   (see the inline onerror in icons.js's makePersonIcon). */
+/* без фото (або фото не завантажилось — див. onerror у icons.js) */
 .personAvatarFallback {
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-  font-family: var(--font-display, inherit);
-  font-weight: 800;
-  font-size: 0.72rem;
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
-/* Cluster marker — shown instead of individual avatars when several people
-   are close enough on screen to overlap (see CLUSTER_PIXEL_RADIUS in
-   ClusterLayer.jsx). Sizing comes from the divIcon's iconSize (CLUSTER_SIZE). */
+/* кілька людей надто близько — одне коло з числом (CLUSTER_SIZE у icons.js) */
 .clusterMarker {
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: var(--color-ink, #0b0b0c);
-  border: 2px solid #ffffff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-  font-family: var(--font-display, inherit);
-  font-weight: 800;
-  font-size: 0.8rem;
+  background: #121212;
+  border: 2.5px solid #fff;
+  box-shadow: var(--shadow-sm);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Cluster containing at least one person who accepted the current "Збір"
-   invite — same accent-ring treatment as a single accepted avatar. */
 .clusterAccepted {
-  border: 3px solid var(--color-accent, #c6ff3d);
-  box-shadow: 0 2px 8px rgba(198, 255, 61, 0.5);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent), var(--shadow-sm);
   cursor: pointer;
 }
 
-/* The gathering point itself. Bigger than any person dot, with a soft
-   pulsing halo so it reads as "the destination" at a glance. */
+/* точка збору — більша за людей, з пульсуючим ореолом «сюди» */
 .gatheringMarker {
   position: relative;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: var(--color-ink, #0b0b0c);
-  border: 3px solid var(--color-accent, #c6ff3d);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  background: #121212;
+  border: 4px solid var(--accent);
+  box-shadow: var(--shadow-sm);
 }
 
 .gatheringMarker::after {
   content: '';
   position: absolute;
-  inset: -9px;
+  inset: -10px;
   border-radius: 50%;
-  border: 2px solid var(--color-accent, #c6ff3d);
-  opacity: 0.6;
-  animation: gatheringPulse 1.8s ease-out infinite;
+  border: 2px solid var(--accent);
+  animation: gathering-pulse 1.8s var(--ease-out) infinite;
 }
 
-@keyframes gatheringPulse {
-  0% {
-    transform: scale(0.55);
-    opacity: 0.6;
-  }
-  100% {
-    transform: scale(1.7);
-    opacity: 0;
-  }
+@keyframes gathering-pulse {
+  from { transform: scale(0.55); opacity: 0.8; }
+  to { transform: scale(1.7); opacity: 0; }
 }
 
-/* Checkpoint marker — numbered circle on the map during a cross activity. */
+/* чекпоінт кросу — коло з номером */
 .checkpointMarker {
-  width: 30px;
-  height: 30px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: var(--color-surface, #f7f7f5);
-  border: 2.5px solid var(--color-line, #cfcfcf);
-  color: var(--color-ink-soft, #6b6b70);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display, inherit);
-  font-weight: 800;
-  font-size: 0.78rem;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  background: var(--card);
+  border: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
 }
 
-/* Current checkpoint — accent-colored, pulsing, visually prominent. */
+/* поточний — лайм у чорному кільці, пульсує */
 .checkpointMarkerCurrent {
-  background: var(--color-accent, #c6ff3d);
-  border-color: var(--color-ink, #0b0b0c);
-  color: var(--color-ink, #0b0b0c);
-  box-shadow: 0 2px 12px rgba(198, 255, 61, 0.5);
-  animation: checkpointPulse 2s ease-out infinite;
+  background: var(--accent);
+  border-color: #121212;
+  color: var(--on-accent);
+  animation: checkpoint-pulse 2s var(--ease-in-out) infinite alternate;
 }
 
-/* Passed checkpoint — dimmed, no pulse. */
+/* пройдений — блідий, без пульсу */
 .checkpointMarkerPassed {
-  background: rgba(198, 255, 61, 0.25);
-  border-color: rgba(198, 255, 61, 0.5);
-  color: var(--color-ink, #0b0b0c);
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--ink);
 }
 
-@keyframes checkpointPulse {
-  0% {
-    box-shadow: 0 2px 12px rgba(198, 255, 61, 0.5);
-  }
-  50% {
-    box-shadow: 0 2px 20px rgba(198, 255, 61, 0.7);
-  }
-  100% {
-    box-shadow: 0 2px 12px rgba(198, 255, 61, 0.5);
-  }
+@keyframes checkpoint-pulse {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent), var(--shadow-sm); }
+  to { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 0%, transparent), var(--shadow-sm); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .gatheringMarker::after,
-  .checkpointMarkerCurrent {
-    animation: none;
-  }
+/* ---------- Лінії й кола на карті: колір від токенів (className у pathOptions) ---------- */
+:global(path.map-route) {
+  stroke: var(--ink);
+}
+
+:global(path.map-zone) {
+  stroke: color-mix(in srgb, var(--accent) 75%, #121212);
+  fill: var(--accent);
+}
+
+:root[data-theme='dark'] :global(path.map-zone) {
+  stroke: var(--accent);
 }

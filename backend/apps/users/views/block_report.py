@@ -1,9 +1,12 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from ..models import Block, Report, User
+from ..notify import refresh_count
+from ..privacy import cut_ties
 from ..serializers import ReportSerializer, UserPublicSerializer
 
 
@@ -34,6 +37,10 @@ class BlockView(APIView):
                 {'detail': 'Користувача вже заблоковано.'},
                 status=status.HTTP_200_OK,
             )
+        # блокування — це розрив: дружба, запити й запрошення між ними зникають
+        cut_ties(request.user, blocked_user)
+        refresh_count(request.user)
+        refresh_count(blocked_user)
         return Response(status=status.HTTP_201_CREATED)
 
     def delete(self, request, pk=None):
@@ -56,18 +63,22 @@ class BlockView(APIView):
 
 
 class BlockedUsersListView(generics.ListAPIView):
-    """GET /api/users/blocked/"""
+    """GET /api/users/blocked/ — увесь список, без сторінок."""
     serializer_class = UserPublicSerializer
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = None
 
     def get_queryset(self):
         blocked_ids = Block.objects.filter(blocker=self.request.user).values_list('blocked_id', flat=True)
-        return User.objects.filter(pk__in=blocked_ids)
+        return User.objects.filter(pk__in=blocked_ids).order_by('username')
 
 
 class ReportUserView(APIView):
     """POST — поскаржитись на юзера (причина + опційні деталі)."""
     permission_classes = [permissions.IsAuthenticated]
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'report'
 
     def post(self, request, pk):
         if pk == request.user.pk:

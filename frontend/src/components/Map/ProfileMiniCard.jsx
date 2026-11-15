@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import styles from './ProfileMiniCard.module.css';
 
+import { t } from '../../i18n';
 export default function ProfileMiniCard({ person, onClose, onViewProfile }) {
   const [broken, setBroken] = useState(false);
   const initial = (person.username || '?').slice(0, 1).toUpperCase();
@@ -30,7 +31,7 @@ export default function ProfileMiniCard({ person, onClose, onViewProfile }) {
             onClose();
           }}
         >
-          Перейти в профіль
+          {t('Перейти в профіль')}
         </button>
       </div>
     </div>

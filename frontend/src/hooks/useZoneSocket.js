@@ -1,48 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { getAccessToken } from '../api/axios';
+import { useEffect, useState } from 'react';
+import { openSocket } from '../lib/socket';
 
 /**
- * WebSocket hook for real-time zone map updates (deletions).
+ * Видалені ігрові зони в реальному часі (для всіх, хто дивиться на карту).
+ * Перепідключається сам — див. lib/socket.js.
  *
  * @returns {{ deletedZoneIds: Set<number> }}
  */
 export default function useZoneSocket() {
-  const [deletedZoneIds, setDeletedZoneIds] = useState(new Set());
-  const ws = useRef(null);
+  const [deletedZoneIds, setDeletedZoneIds] = useState(() => new Set());
 
   useEffect(() => {
-    const token = getAccessToken();
-    if (!token) return undefined;
-
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
-    const url = `${protocol}//${host}/api/ws/zones/?token=${encodeURIComponent(token)}`;
-
-    try {
-      const socket = new WebSocket(url);
-      ws.current = socket;
-
-      socket.onmessage = (e) => {
-        try {
-          const data = JSON.parse(e.data);
-          if (data.type === 'zone_deleted' && data.activity_id) {
-            setDeletedZoneIds((prev) => new Set([...prev, data.activity_id]));
-          }
-        } catch {
-          // ignore parse errors
+    const socket = openSocket('zones/', {
+      onMessage: (data) => {
+        if (data.type === 'zone_deleted' && data.activity_id) {
+          setDeletedZoneIds((prev) => new Set([...prev, data.activity_id]));
         }
-      };
-
-      socket.onclose = () => { ws.current = null; };
-      socket.onerror = () => {};
-    } catch {}
-
-    return () => {
-      if (ws.current) {
-        try { ws.current.close(); } catch {}
-        ws.current = null;
-      }
-    };
+      },
+    });
+    return () => socket.close();
   }, []);
 
   return { deletedZoneIds };

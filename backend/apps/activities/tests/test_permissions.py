@@ -17,7 +17,7 @@ class PermissionTests(TestCase):
         self.other = User.objects.create_user(username='bob', email='b@example.com', password='pw')
         self.activity = Activity.objects.create(
             creator=self.creator, title='Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
         )
         self.invitation = Invitation.objects.create(from_user=self.creator, to_user=self.other, activity=self.activity)
         self.factory = APIRequestFactory()

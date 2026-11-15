@@ -12,7 +12,7 @@ class InvitationViewSetTests(BaseActivityTestCase):
         self.bob = self.create_user('bob')
         self.activity = Activity.objects.create(
             creator=self.alice, title='Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.PENDING,
         )
         self.invitation = Invitation.objects.create(

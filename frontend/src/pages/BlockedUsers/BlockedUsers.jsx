@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
-import Navbar from '../../components/Navbar/Navbar';
-import styles from './BlockedUsers.module.css';
+import PageTopbar from '../../components/PageTopbar/PageTopbar';
+// Сповіщення й заблоковані — однакові списки людей, стилі спільні
+import styles from '../../styles/listPage.module.css';
 
+import { t } from '../../i18n';
 export default function BlockedUsers() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -22,7 +24,7 @@ export default function BlockedUsers() {
         setUsers(Array.isArray(data) ? data : data.results || []);
       })
       .catch(() => {
-        if (!cancelled) setError('Не вдалося завантажити список заблокованих.');
+        if (!cancelled) setError(t('Не вдалося завантажити список заблокованих.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -39,6 +41,7 @@ export default function BlockedUsers() {
       await api.delete(`/users/${id}/block/`);
       setUsers((prev) => prev.filter((u) => u.id !== id));
     } catch {
+      setError(t('Не вдалося розблокувати. Спробуй ще раз.'));
     } finally {
       setUnblockingId(null);
     }
@@ -46,21 +49,23 @@ export default function BlockedUsers() {
 
   return (
     <div className={styles.screen}>
-      <header className={styles.topbar}>
-        <div className={styles.topbarLeft}>
-          <Navbar />
-        </div>
-      </header>
+      <div className="blobs" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+
+      <PageTopbar />
 
       <div className={styles.content}>
-        <h1 className={styles.title}>Заблоковані користувачі</h1>
+        <h1 className={`page-title ${styles.title}`}>{t('Заблоковані користувачі')}</h1>
 
         {loading && (
           <div className={styles.overlayState}>
-            <div className={styles.lane} aria-hidden="true">
-              <span className={styles.laneDot} />
+            <div className="lane" aria-hidden="true">
+              <span className="lane__dot" />
             </div>
-            <p>Завантажуємо список…</p>
+            <p>{t('Завантажуємо список…')}</p>
           </div>
         )}
 
@@ -71,9 +76,15 @@ export default function BlockedUsers() {
         )}
 
         {!loading && !error && users.length === 0 && (
-          <div className={styles.empty}>
-            <p className={styles.emptyText}>Ви ще нікого не заблокували.</p>
-            <p className={styles.emptyHint}>Заблокувати користувача можна на сторінці його профілю.</p>
+          <div className="empty-state">
+            <span className="empty-state__icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <rect x="6" y="11" width="12" height="9" rx="2" stroke="currentColor" strokeWidth="1.8" />
+                <path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+            </span>
+            <p className="empty-state__title">{t('Ви ще нікого не заблокували')}</p>
+            <p className="empty-state__text">{t('Заблокувати користувача можна на сторінці його профілю.')}</p>
           </div>
         )}
 
@@ -101,7 +112,7 @@ export default function BlockedUsers() {
                   type="button"
                   disabled={unblockingId === u.id}
                 >
-                  {unblockingId === u.id ? '…' : 'Розблокувати'}
+                  {unblockingId === u.id ? '…' : t('Розблокувати')}
                 </button>
               </li>
             ))}

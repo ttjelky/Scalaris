@@ -1,0 +1,126 @@
+/* ── Дозапрошення: діалог зі списком друзів і людей поруч ─────────────── */
+
+.overlay {
+  composes: modalOverlay from '../ConfirmDialog/ConfirmDialog.module.css';
+}
+
+.dialog {
+  composes: modal from '../ConfirmDialog/ConfirmDialog.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 420px;
+  max-height: min(640px, calc(100dvh - 40px));
+}
+
+.title {
+  composes: modalTitle from '../ConfirmDialog/ConfirmDialog.module.css';
+  margin: 0;
+}
+
+.text {
+  composes: modalText from '../ConfirmDialog/ConfirmDialog.module.css';
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.empty {
+  margin: 12px 8px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 12px 6px 8px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s var(--ease-standard), var(--press);
+}
+
+@media (hover: hover) {
+  .row:hover {
+    background: var(--hover);
+  }
+}
+
+.rowActive {
+  background: var(--accent-soft);
+}
+
+.avatar {
+  composes: avatar from '../../styles/controls.module.css';
+  width: 40px;
+  height: 40px;
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+/* кружечок вибору: порожній → чорний з галочкою */
+.check {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  transition: background 0.2s var(--ease-standard), border-color 0.2s var(--ease-standard);
+}
+
+.rowActive .check {
+  border-color: var(--btn-bg);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat,
+    var(--btn-bg);
+}
+
+:root[data-theme='dark'] .rowActive .check {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat,
+    var(--btn-bg);
+}
+
+.error {
+  composes: formError from '../../styles/controls.module.css';
+}
+
+.actions {
+  composes: modalActions from '../ConfirmDialog/ConfirmDialog.module.css';
+  margin-top: 0;
+}
+
+.cancel {
+  composes: ghost from '../../styles/controls.module.css';
+  flex: 1;
+}
+
+.submit {
+  composes: primary from '../../styles/controls.module.css';
+  flex: 1.4;
+}

@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { t } from '../../i18n';
 import styles from './ProfileAvatarSection.module.css';
 
 export default function ProfileAvatarSection({
@@ -26,15 +28,18 @@ export default function ProfileAvatarSection({
         {editing && (
           <label className={styles.avatarEditLabel}>
             <input type="file" accept="image/*" onChange={onAvatarChange} hidden />
-            Змінити фото
+            {t('Змінити фото')}
           </label>
         )}
       </div>
       <h1 className={styles.username}>{profile.username}</h1>
       {isOwnProfile && !editing && (
-        <button className={styles.editButton} onClick={onStartEdit} type="button">
-          Редагувати профіль
-        </button>
+        <div className={styles.ownActions}>
+          <button className={styles.editButton} onClick={onStartEdit} type="button">
+            {t('Редагувати профіль')}
+          </button>
+          <Link to="/settings" className={styles.editButton}>{t('Налаштування')}</Link>
+        </div>
       )}
     </div>
   );

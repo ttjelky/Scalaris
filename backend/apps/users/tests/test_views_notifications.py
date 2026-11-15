@@ -42,7 +42,7 @@ class NotificationsWithActivityInvitationTests(BaseAPITestCase):
         from apps.activities.models import Activity, Invitation
         activity = Activity.objects.create(
             creator=self.bob, title='Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.ACTIVE,
         )
         Invitation.objects.create(from_user=self.bob, to_user=self.alice, activity=activity)
@@ -56,7 +56,7 @@ class NotificationsWithActivityInvitationTests(BaseAPITestCase):
         from apps.activities.models import Activity, Invitation
         activity = Activity.objects.create(
             creator=self.bob, title='Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.ACTIVE,
         )
         Invitation.objects.create(from_user=self.bob, to_user=self.alice, activity=activity)

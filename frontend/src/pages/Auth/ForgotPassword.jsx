@@ -5,6 +5,7 @@ import { parseApiError } from '../../utils/apiErrors';
 import AuthLayout from './AuthLayout';
 import form from './Form.module.css';
 
+import { t } from '../../i18n';
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
@@ -33,7 +34,7 @@ export default function ForgotPassword() {
       setSent(true);
     } catch (err) {
       const { fieldErrors: apiFieldErrors, generalError } = parseApiError(err, {
-        fallback: 'Щось пішло не так. Спробуй ще раз трохи пізніше.',
+        fallback: t('Щось пішло не так. Спробуй ще раз трохи пізніше.'),
       });
       setFieldErrors(apiFieldErrors);
       if (generalError && Object.keys(apiFieldErrors).length === 0) {
@@ -47,14 +48,14 @@ export default function ForgotPassword() {
   if (sent) {
     return (
       <AuthLayout
-        eyebrow="Перевір пошту"
-        title="Лист вже в дорозі"
-        subtitle={`Якщо акаунт з поштою ${email} існує, ми надіслали на неї посилання для відновлення паролю. Перевір папку "Спам", якщо не бачиш листа.`}
+        eyebrow={t('Перевір пошту')}
+        title={t('Лист вже в дорозі')}
+        subtitle={t('Якщо акаунт з поштою {email} існує, ми надіслали на неї посилання для відновлення паролю. Перевір папку "Спам", якщо не бачиш листа.', { email })}
         footer={
           <span>
-            Згадав пароль?{' '}
+            {t('Згадав пароль?')}{' '}
             <Link to="/login" className={form.link}>
-              Увійти
+              {t('Увійти')}
             </Link>
           </span>
         }
@@ -79,15 +80,15 @@ export default function ForgotPassword() {
 
   return (
     <AuthLayout
-      eyebrow="Забули пароль"
-      title="Скинь пароль"
-      subtitle="Вкажи email, і ми надішлемо посилання для відновлення доступу."
+      eyebrow={t('Забули пароль')}
+      title={t('Скинь пароль')}
+      subtitle={t('Вкажи email, і ми надішлемо посилання для відновлення доступу.')}
       pending={pending}
       footer={
         <span>
-          Згадав пароль?{' '}
+          {t('Згадав пароль?')}{' '}
           <Link to="/login" className={form.link}>
-            Увійти
+            {t('Увійти')}
           </Link>
         </span>
       }
@@ -116,7 +117,7 @@ export default function ForgotPassword() {
         </label>
 
         <button className={form.submit} type="submit" disabled={pending}>
-          {pending ? 'Надсилаємо…' : 'Надіслати посилання'}
+          {pending ? t('Надсилаємо…') : t('Надіслати посилання')}
         </button>
       </form>
     </AuthLayout>

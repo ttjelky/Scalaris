@@ -1,14 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-
-const mockAxiosInstance = {
-  interceptors: {
-    request: { use: vi.fn() },
-    response: { use: vi.fn() },
-  },
-  post: vi.fn(),
-  get: vi.fn(),
-  defaults: { headers: { common: {} } },
-}
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('axios', () => {
   const interceptors = {
@@ -32,7 +22,7 @@ vi.mock('axios', () => {
 })
 
 describe('axios.js — token management', () => {
-  let getAccessToken, setAccessToken, clearAccessToken, onAuthFailure
+  let getAccessToken, setAccessToken, clearAccessToken
 
   beforeEach(async () => {
     vi.clearAllMocks()
@@ -41,8 +31,7 @@ describe('axios.js — token management', () => {
     getAccessToken = mod.getAccessToken
     setAccessToken = mod.setAccessToken
     clearAccessToken = mod.clearAccessToken
-    onAuthFailure = mod.onAuthFailure
-  })
+      })
 
   it('initial access token is null', () => {
     expect(getAccessToken()).toBeNull()

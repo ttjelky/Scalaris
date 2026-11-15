@@ -1,4 +1,5 @@
 import { formatClock } from '../../utils/activity';
+import { plural, t } from '../../i18n';
 import styles from './BottomSheet.module.css';
 
 // The draggable bottom sheet shell: scrim, collapse/expand hero header (4
@@ -60,43 +61,55 @@ export default function BottomSheet({
       )}
 
       <div ref={sheetRef} className={sheetClassName}>
+        {/* Шапку можна тягнути й клацати мишею; для клавіатури й скрінрідерів
+            розгортання — окрема кнопка-ручка (раніше вся шапка була role=button
+            і містила всередині ще одну кнопку — вкладені інтерактивні елементи). */}
         <div
           className={styles.sheetHeader}
-          role="button"
-          tabIndex={0}
-          aria-expanded={sheetState === 'expanded'}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
           onClick={onHeaderClick}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onHeaderClick();
-            }
-          }}
         >
-          <div className={styles.sheetHandle} aria-hidden="true" />
+          <button
+            type="button"
+            className={styles.sheetHandle}
+            aria-expanded={sheetState === 'expanded'}
+            aria-label={sheetState === 'expanded' ? t('Згорнути панель') : t('Розгорнути панель')}
+            onClick={(e) => {
+              e.stopPropagation();
+              onHeaderClick();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                onHeaderClick();
+              }
+            }}
+          />
 
           <div className={styles.heroRow}>
             {hasActiveActivity ? (
               <div className={styles.heroTitleBlock}>
-                <h1 className={styles.heroTitle}>{activeActivityLabel}</h1>
+                <h2 className={styles.heroTitle}>{activeActivityLabel}</h2>
               </div>
             ) : ongoingActivity ? (
               <>
                 <div className={styles.heroRowParticipants}>
                   <div
                     className={styles.heroParticipantsCircle}
-                    aria-label={`Учасників у зборі: ${ongoingParticipantsCount}`}
+                    aria-label={t('Учасників: {n}', { n: ongoingParticipantsCount })}
                   >
                     {ongoingParticipantsCount}
                   </div>
-                  <span className={styles.heroRowParticipantsLabel}>учасник</span>
+                  <span className={styles.heroRowParticipantsLabel}>
+                    {plural(ongoingParticipantsCount, ['учасник', 'учасники', 'учасників'])}
+                  </span>
                 </div>
                 <div className={styles.heroTitleBlock}>
-                  <h1 className={styles.heroTitle}>{ongoingActivity.title || 'Збір'}</h1>
+                  <h2 className={styles.heroTitle}>{ongoingActivity.title || t('Збір')}</h2>
                   {ongoingDistanceLabel && (
                     <p className={styles.heroDistance}>{ongoingDistanceLabel}</p>
                   )}
@@ -104,13 +117,13 @@ export default function BottomSheet({
                 <div className={styles.heroBadgeBlock}>
                   <div className={styles.heroBadge}>
                     <span className={`${styles.heroBadgeValue} ${styles.heroBadgeValueClock}`}>
-                      {ongoingActivity.category === 'cross' && ongoingActivity.duration_seconds
+                      {ongoingActivity.duration_seconds
                         ? formatClock(Math.max(0, ongoingActivity.duration_seconds * 1000 - ongoingElapsed))
                         : formatClock(ongoingElapsed)}
                     </span>
                   </div>
                   <span className={styles.heroBadgeLabel}>
-                    {ongoingActivity.category === 'cross' && ongoingActivity.duration_seconds ? 'залишилось' : 'триває'}
+                    {ongoingActivity.duration_seconds ? t('залишилось') : t('триває')}
                   </span>
                 </div>
               </>
@@ -119,21 +132,23 @@ export default function BottomSheet({
                 <div className={styles.heroRowParticipants}>
                   <div
                     className={styles.heroParticipantsCircle}
-                    aria-label={`Учасників у зоні: ${zoneParticipantsCount}`}
+                    aria-label={t('Учасників: {n}', { n: zoneParticipantsCount })}
                   >
                     {zoneParticipantsCount}
                   </div>
-                  <span className={styles.heroRowParticipantsLabel}>учасник</span>
+                  <span className={styles.heroRowParticipantsLabel}>
+                    {plural(zoneParticipantsCount, ['учасник', 'учасники', 'учасників'])}
+                  </span>
                 </div>
                 <div className={styles.heroTitleBlock}>
-                  <h1 className={styles.heroTitle}>{selectedZone.title}</h1>
-                  <p className={styles.heroDistance}>Радіус: {selectedZone.radius || 80} м</p>
+                  <h2 className={styles.heroTitle}>{selectedZone.title}</h2>
+                  <p className={styles.heroDistance}>{t('Радіус: {n} м', { n: selectedZone.radius || 80 })}</p>
                 </div>
                 <button
                   type="button"
                   className={styles.sheetBackBtn}
                   onClick={(e) => { e.stopPropagation(); onZoneBack(); }}
-                  aria-label="Закрити"
+                  aria-label={t('Закрити')}
                 >
                   ←
                 </button>
@@ -141,8 +156,8 @@ export default function BottomSheet({
             ) : (
               <>
                 <div className={styles.heroTitleBlockLeft}>
-                  <p className={styles.kicker}>Твоя зона активності</p>
-                  <h1 className={styles.heroTitle}>Люди поруч</h1>
+                  <p className={styles.kicker}>{t('Твоя зона активності')}</p>
+                  <h2 className={styles.heroTitle}>{t('Люди поруч')}</h2>
                 </div>
                 <div className={styles.heroBadgeBlock}>
                   <div className={styles.heroBadge}>
@@ -150,7 +165,7 @@ export default function BottomSheet({
                       {nearbyCount}
                     </span>
                   </div>
-                  <span className={styles.heroBadgeLabel}>поруч</span>
+                  <span className={styles.heroBadgeLabel}>{t('поруч')}</span>
                 </div>
               </>
             )}

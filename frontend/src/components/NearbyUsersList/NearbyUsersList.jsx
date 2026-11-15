@@ -1,19 +1,22 @@
 import { Link } from 'react-router-dom';
+import { formatMeters } from '../../utils/activity';
+import { NEARBY_RADIUS_KM } from '../../pages/Home/hooks/useGeoTracking';
+import { t } from '../../i18n';
 import styles from '../BottomSheet/BottomSheet.module.css';
 
 export default function NearbyUsersList({ nearbyUsersFiltered, friendsOnly, sheetState }) {
   return (
     <>
       <p className={styles.heroText}>
-        Радіус 5 км. Приєднуйся до когось поруч або чекай, поки хтось приєднається до тебе.
+        {t('Радіус {n} км. Приєднуйся до когось поруч або чекай, поки хтось приєднається до тебе.', { n: NEARBY_RADIUS_KM })}
       </p>
 
       <div className={styles.userList} key={sheetState}>
         {nearbyUsersFiltered.length === 0 ? (
           <div className={styles.emptyState}>
             {friendsOnly
-              ? 'Немає друзів поруч. Спробуй вимкнути фільтр.'
-              : 'Поки що нікого поруч немає. Спробуй вийти на вулицю — карта оновиться сама.'}
+              ? t('Немає друзів поруч. Спробуй вимкнути фільтр.')
+              : t('Поки що нікого поруч немає. Спробуй вийти на вулицю — карта оновиться сама.')}
           </div>
         ) : (
           nearbyUsersFiltered.map((person) => (
@@ -25,8 +28,16 @@ export default function NearbyUsersList({ nearbyUsersFiltered, friendsOnly, shee
               )}
               <div className={styles.userMeta}>
                 <div className={styles.userName}>{person.username}</div>
-                <div className={styles.userStatus}>{person.is_online ? 'онлайн' : 'був(ла) нещодавно'}</div>
+                <div className={`${styles.userStatus} ${person.is_online ? styles.userStatusOnline : ''}`}>
+                  {person.is_online ? t('онлайн') : t('був(ла) нещодавно')}
+                  {person.friendship_status === 'friends' && <span> · {t('друг')}</span>}
+                </div>
               </div>
+              {person.distance_m != null && (
+                <span className={styles.userDistance}>
+                  {person.is_approximate ? '≈ ' : ''}{formatMeters(person.distance_m)}
+                </span>
+              )}
             </Link>
           ))
         )}

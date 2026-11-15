@@ -1,12 +1,5 @@
-import Navbar from '../../components/Navbar/Navbar';
-import styles from './ProfileTopbar.module.css';
+import PageTopbar from '../../components/PageTopbar/PageTopbar';
 
 export default function ProfileTopbar() {
-  return (
-    <header className={styles.topbar}>
-      <div className={styles.topbarLeft}>
-        <Navbar />
-      </div>
-    </header>
-  );
+  return <PageTopbar />;
 }

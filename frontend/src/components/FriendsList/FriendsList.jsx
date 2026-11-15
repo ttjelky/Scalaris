@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getFriends } from '../../api/friends';
+import { t } from '../../i18n';
 import styles from './FriendsList.module.css';
+
+// спершу показуємо кількох — довгий список не витісняє решту профілю
+const PREVIEW = 6;
 
 export default function FriendsList() {
   const [friends, setFriends] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -19,7 +24,7 @@ export default function FriendsList() {
         setFriends(Array.isArray(data) ? data : data.results || []);
       })
       .catch(() => {
-        if (!cancelled) setError('Не вдалося завантажити список друзів.');
+        if (!cancelled) setError(t('Не вдалося завантажити список друзів.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -32,14 +37,16 @@ export default function FriendsList() {
 
   return (
     <section className={styles.section}>
-      <h2 className={styles.title}>Друзі</h2>
+      <h2 className={styles.title}>
+        {t('Друзі')}{friends.length > 0 && <span className={styles.count}> · {friends.length}</span>}
+      </h2>
 
       {loading && (
         <div className={styles.state}>
-          <div className={styles.lane} aria-hidden="true">
-            <span className={styles.laneDot} />
+          <div className="lane" aria-hidden="true">
+            <span className="lane__dot" />
           </div>
-          <p>Завантажуємо…</p>
+          <p>{t('Завантажуємо…')}</p>
         </div>
       )}
 
@@ -50,12 +57,12 @@ export default function FriendsList() {
       )}
 
       {!loading && !error && friends.length === 0 && (
-        <p className={styles.empty}>У вас поки немає друзів.</p>
+        <p className={styles.empty}>{t('Поки немає друзів. Додай когось із людей поруч.')}</p>
       )}
 
       {!loading && !error && friends.length > 0 && (
         <ul className={styles.list}>
-          {friends.map((friend) => (
+          {(showAll ? friends : friends.slice(0, PREVIEW)).map((friend) => (
             <li key={friend.id} className={styles.card}>
               <Link to={`/profile/${friend.id}`} className={styles.userLink}>
                 <span className={styles.avatarWrap}>
@@ -75,6 +82,12 @@ export default function FriendsList() {
             </li>
           ))}
         </ul>
+      )}
+
+      {!showAll && friends.length > PREVIEW && (
+        <button type="button" className={styles.more} onClick={() => setShowAll(true)}>
+          {t('Показати всіх ({n})', { n: friends.length })}
+        </button>
       )}
     </section>
   );

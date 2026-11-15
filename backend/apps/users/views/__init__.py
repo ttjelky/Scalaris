@@ -39,10 +39,27 @@ from .password_reset import (
     PasswordResetView,
     _password_fingerprint,
 )
-from .profile import MeView, UserDetailView
+from .profile import (
+    ChangeEmailView,
+    ChangePasswordView,
+    DeleteAccountView,
+    ExportDataView,
+    MeView,
+    PushConfigView,
+    PushSubscribeView,
+    UserDetailView,
+    UserStatsView,
+)
 
 __all__ = [
     'AcceptFriendRequestView',
+    'ChangeEmailView',
+    'ChangePasswordView',
+    'DeleteAccountView',
+    'ExportDataView',
+    'PushConfigView',
+    'PushSubscribeView',
+    'UserStatsView',
     'BlockView',
     'BlockedUsersListView',
     'DiscordAuthRateThrottle',

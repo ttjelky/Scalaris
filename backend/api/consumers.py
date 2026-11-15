@@ -1,339 +1,214 @@
+"""
+WebSocket-канали Scalaris.
+
+Авторизація — першим повідомленням, а не в URL:
+    → {"type": "auth", "token": "<access token>"}
+Раніше токен ішов у query-string і осідав у логах проксі та сервера. Поки
+сокет не авторизований, будь-яке інше повідомлення закриває його з кодом 4001.
+
+Канали:
+  ws/notifications/   — лічильник сповіщень
+  ws/activity/<id>/   — учасники live-активності + чат
+  ws/zones/           — видалені ігрові зони (для всіх на карті)
+"""
 import json
-from urllib.parse import parse_qs
-from channels.generic.websocket import AsyncWebsocketConsumer
+
 from channels.db import database_sync_to_async
-from rest_framework_simplejwt.tokens import AccessToken
+from channels.generic.websocket import AsyncWebsocketConsumer
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.tokens import AccessToken
+
+AUTH_FAILED = 4001
+FORBIDDEN = 4003
 
 
-def _extract_token(query_string: bytes) -> str:
-    """Extract ``token`` from a raw query-string bytes."""
-    params = parse_qs(query_string.decode())
-    tokens = params.get('token', [])
-    return tokens[0] if tokens else ''
+class TokenAuthConsumer(AsyncWebsocketConsumer):
+    """Приймає з'єднання, але нічого не надсилає, доки клієнт не авторизується."""
 
-
-class NotificationConsumer(AsyncWebsocketConsumer):
-    """WebSocket for real-time notification count updates.
-
-    Connects with: ws/notifications/?token=<access_token>
-    Joins user-specific group: notifications_<user_id>
-    Server sends: { "type": "notification_count", "count": <int> }
-    """
+    group_name = None
 
     async def connect(self):
         self.user = None
-        token = _extract_token(self.scope['query_string'])
-
-        if not token:
-            await self.close(code=4001)
-            return
-
-        try:
-            access_token = AccessToken(token)
-            self.user_id = access_token['user_id']
-            self.user = await self.get_user(self.user_id)
-        except (InvalidToken, TokenError, KeyError):
-            await self.close(code=4001)
-            return
-
-        if not self.user:
-            await self.close(code=4001)
-            return
-
-        self.group_name = f'notifications_{self.user_id}'
-        await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
 
-        count = await self.get_notification_count()
-        await self.send(text_data=json.dumps({
-            'type': 'notification_count',
-            'count': count,
-        }))
-
-    async def disconnect(self, close_code):
-        if hasattr(self, 'group_name'):
-            await self.channel_layer.group_discard(self.group_name, self.channel_name)
-
-    async def receive(self, text_data):
+    async def receive(self, text_data=None, bytes_data=None):
         try:
-            data = json.loads(text_data)
+            data = json.loads(text_data or '')
         except (json.JSONDecodeError, TypeError):
             return
-        msg_type = data.get('type')
 
-        if msg_type == 'get_count':
-            count = await self.get_notification_count()
-            await self.send(text_data=json.dumps({
-                'type': 'notification_count',
-                'count': count,
-            }))
+        if self.user is None:
+            if data.get('type') != 'auth' or not await self._authenticate(data.get('token')):
+                await self.close(code=AUTH_FAILED)
+                return
+            await self.on_authenticated()
+            return
 
-    async def notification_update(self, event):
-        """Handler for group_send from views when a new notification is created."""
-        await self.send(text_data=json.dumps({
-            'type': 'notification_count',
-            'count': event['count'],
-        }))
+        await self.on_message(data)
+
+    async def _authenticate(self, token):
+        if not token:
+            return False
+        try:
+            access_token = AccessToken(token)
+            user_id = access_token['user_id']
+        except (InvalidToken, TokenError, KeyError):
+            return False
+        self.user = await self._get_user(user_id)
+        return self.user is not None
+
+    async def disconnect(self, close_code):
+        if self.group_name:
+            await self.channel_layer.group_discard(self.group_name, self.channel_name)
+
+    async def join(self, group_name):
+        self.group_name = group_name
+        await self.channel_layer.group_add(group_name, self.channel_name)
+
+    async def send_json(self, payload):
+        await self.send(text_data=json.dumps(payload))
+
+    async def on_authenticated(self):  # pragma: no cover — перевизначається
+        pass
+
+    async def on_message(self, data):  # pragma: no cover
+        pass
 
     @database_sync_to_async
-    def get_user(self, user_id):
+    def _get_user(self, user_id):
         from django.contrib.auth import get_user_model
         User = get_user_model()
-        try:
-            return User.objects.get(pk=user_id)
-        except User.DoesNotExist:
-            return None
+        return User.objects.filter(pk=user_id, is_active=True).first()
+
+
+class NotificationConsumer(TokenAuthConsumer):
+    """Лічильник сповіщень: { "type": "notification_count", "count": <int> }."""
+
+    async def on_authenticated(self):
+        await self.join(f'notifications_{self.user.pk}')
+        await self.send_count()
+
+    async def on_message(self, data):
+        if data.get('type') == 'get_count':
+            await self.send_count()
+
+    async def send_count(self):
+        await self.send_json({'type': 'notification_count', 'count': await self.get_notification_count()})
+
+    async def notification_update(self, event):
+        await self.send_json({'type': 'notification_count', 'count': event['count']})
 
     @database_sync_to_async
     def get_notification_count(self):
-        from apps.users.models import FriendRequest
-        from apps.activities.models import Invitation
-
-        friend_request_count = FriendRequest.objects.filter(to_user=self.user).count()
-        invitation_count = Invitation.objects.filter(
-            to_user=self.user,
-            status=Invitation.Status.PENDING,
-        ).count()
-        return friend_request_count + invitation_count
+        from apps.users.notify import pending_count
+        return pending_count(self.user)
 
 
-class ActivityConsumer(AsyncWebsocketConsumer):
-    """WebSocket for real-time activity participant status updates.
+class ActivityConsumer(TokenAuthConsumer):
+    """Учасники live-активності й чат. Підключитися може лише творець або запрошений."""
 
-    Connects with: ws/activity/<activity_id>/?token=<access_token>
-    Joins activity group: activity_<activity_id>
-    Server sends: { "type": "participant_update", "participant": {...}, "activity_status": "..." }
-    """
-
-    async def connect(self):
-        self.activity_id = self.scope['url_route']['kwargs']['activity_id']
-        token = _extract_token(self.scope['query_string'])
-
-        if not token:
-            await self.close(code=4001)
-            return
-
-        try:
-            access_token = AccessToken(token)
-            self.user_id = access_token['user_id']
-            self.user = await self.get_user(self.user_id)
-        except (InvalidToken, TokenError, KeyError):
-            await self.close(code=4001)
-            return
-
-        if not self.user:
-            await self.close(code=4001)
-            return
-            
+    async def on_authenticated(self):
+        self.activity_id = int(self.scope['url_route']['kwargs']['activity_id'])
         is_participant = await self._is_participant()
         if is_participant is False:
-            await self.close(code=4003)
+            await self.close(code=FORBIDDEN)
             return
+        await self.join(f'activity_{self.activity_id}')
+        await self.send_state()
 
-        self.group_name = f'activity_{self.activity_id}'
-        await self.channel_layer.group_add(self.group_name, self.channel_name)
-        await self.accept()
+    async def on_message(self, data):
+        if data.get('type') == 'get_state':
+            await self.send_state()
 
+    async def send_state(self):
         state = await self.get_activity_state()
-        if state:
-            await self.send(text_data=json.dumps({
-                'type': 'activity_state',
-                **state,
-            }))
-        else:
-            await self.send(text_data=json.dumps({
-                'type': 'activity_state',
-                'live_status': 'unknown',
-                'participants': [],
-            }))
-
-    async def disconnect(self, close_code):
-        if hasattr(self, 'group_name'):
-            await self.channel_layer.group_discard(self.group_name, self.channel_name)
-
-    async def receive(self, text_data):
-        try:
-            data = json.loads(text_data)
-        except (json.JSONDecodeError, TypeError):
-            return
-        msg_type = data.get('type')
-
-        if msg_type == 'get_state':
-            state = await self.get_activity_state()
-            if state:
-                await self.send(text_data=json.dumps({
-                    'type': 'activity_state',
-                    **state,
-                }))
+        await self.send_json({
+            'type': 'activity_state',
+            **(state or {'live_status': 'unknown', 'participants': []}),
+        })
 
     async def participant_update(self, event):
-        """Handler for group_send from views when participant status changes."""
-        await self.send(text_data=json.dumps({
+        await self.send_json({
             'type': 'participant_update',
             'participant': event['participant'],
             'activity_status': event['activity_status'],
-        }))
+        })
 
     async def activity_cancelled(self, event):
-        """Handler when the activity creator cancels the activity."""
-        await self.send(text_data=json.dumps({
-            'type': 'activity_cancelled',
-        }))
+        await self.send_json({'type': 'activity_cancelled', 'reason': event.get('reason', 'cancelled')})
 
-    @database_sync_to_async
-    def get_user(self, user_id):
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
-        try:
-            return User.objects.get(pk=user_id)
-        except User.DoesNotExist:
-            return None
+    async def chat_message(self, event):
+        await self.send_json({'type': 'chat_message', 'message': event['message']})
 
     @database_sync_to_async
     def _is_participant(self):
-        """Return True if the user is the creator or an invited participant.
-
-        Returns ``None`` if the activity does not exist (caller should
-        allow the connection — the consumer sends an "unknown" state).
-        """
+        """True — творець або запрошений; None — активності немає (сокет
+        лишається відкритим і повідомляє стан «unknown»)."""
         from apps.activities.models import Activity, Invitation
 
-        try:
-            activity = Activity.objects.get(pk=self.activity_id)
-        except Activity.DoesNotExist:
+        activity = Activity.objects.filter(pk=self.activity_id).first()
+        if activity is None:
             return None
-
-        if activity.creator_id == self.user_id:
+        if activity.creator_id == self.user.pk:
             return True
-
-        return Invitation.objects.filter(
-            activity=activity,
-            to_user_id=self.user_id,
-        ).exists()
+        return Invitation.objects.filter(activity=activity, to_user=self.user).exists()
 
     @database_sync_to_async
     def get_activity_state(self):
-        from apps.activities.models import Activity, Invitation
+        from apps.activities.models import Activity, participant_payload
 
-        try:
-            activity = Activity.objects.get(pk=self.activity_id)
-        except Activity.DoesNotExist:
+        activity = Activity.objects.filter(pk=self.activity_id).first()
+        if activity is None:
             return None
-
-        invitations = activity.invitations.select_related('to_user').all()
-        participants = []
-        for inv in invitations:
-            participants.append({
-                'id': inv.to_user.id,
-                'username': inv.to_user.username,
-                'status': inv.status,
-            })
-
+        invitations = (
+            activity.invitations.select_related('to_user', 'activity')
+            .prefetch_related('passed_checkpoints')
+            .order_by('created_at')
+        )
         return {
             'live_status': activity.live_status,
-            'participants': participants,
+            'participants': [participant_payload(inv) for inv in invitations],
         }
+
+
+class ZoneBroadcastConsumer(TokenAuthConsumer):
+    """Видалені ігрові зони: { "type": "zone_deleted", "activity_id": <int> }."""
+
+    async def on_authenticated(self):
+        await self.join('zones_broadcast')
+
+    async def zone_deleted(self, event):
+        await self.send_json({'type': 'zone_deleted', 'activity_id': event['activity_id']})
+
+
+# ---------- Надсилання з синхронного коду (views, models) ----------
+
+def _group_send(group, message):
+    from asgiref.sync import async_to_sync
+    from channels.layers import get_channel_layer
+
+    async_to_sync(get_channel_layer().group_send)(group, message)
 
 
 def notify_user(user_id, count):
-    """Synchronous helper to send notification update to a user's WebSocket group.
-
-    Call this from views after creating/deleting friend requests or invitations.
-    """
-    from channels.layers import get_channel_layer
-    from asgiref.sync import async_to_sync
-
-    channel_layer = get_channel_layer()
-    async_to_sync(channel_layer.group_send)(
-        f'notifications_{user_id}',
-        {
-            'type': 'notification_update',
-            'count': count,
-        }
-    )
+    _group_send(f'notifications_{user_id}', {'type': 'notification_update', 'count': count})
 
 
 def notify_activity_participants(activity_id, participant, activity_status):
-    """Synchronous helper to broadcast participant status change to activity group."""
-    from channels.layers import get_channel_layer
-    from asgiref.sync import async_to_sync
-
-    channel_layer = get_channel_layer()
-    async_to_sync(channel_layer.group_send)(
-        f'activity_{activity_id}',
-        {
-            'type': 'participant_update',
-            'participant': participant,
-            'activity_status': activity_status,
-        }
-    )
+    _group_send(f'activity_{activity_id}', {
+        'type': 'participant_update',
+        'participant': participant,
+        'activity_status': activity_status,
+    })
 
 
-def notify_activity_cancelled(activity_id):
-    """Synchronous helper to notify all participants that activity was cancelled."""
-    from channels.layers import get_channel_layer
-    from asgiref.sync import async_to_sync
+def notify_activity_cancelled(activity_id, reason='cancelled'):
+    _group_send(f'activity_{activity_id}', {'type': 'activity_cancelled', 'reason': reason})
 
-    channel_layer = get_channel_layer()
-    async_to_sync(channel_layer.group_send)(
-        f'activity_{activity_id}',
-        {
-            'type': 'activity_cancelled',
-        }
-    )
+
+def notify_chat_message(activity_id, message):
+    _group_send(f'activity_{activity_id}', {'type': 'chat_message', 'message': message})
 
 
 def notify_zone_deleted(activity_id):
-    """Synchronous helper to broadcast zone deletion to all map viewers."""
-    from channels.layers import get_channel_layer
-    from asgiref.sync import async_to_sync
-
-    channel_layer = get_channel_layer()
-    async_to_sync(channel_layer.group_send)(
-        'zones_broadcast',
-        {
-            'type': 'zone_deleted',
-            'activity_id': activity_id,
-        }
-    )
-
-
-class ZoneBroadcastConsumer(AsyncWebsocketConsumer):
-    """WebSocket for real-time zone map updates (deletions).
-
-    Connects with: ws/zones/?token=<access_token>
-    Joins global group: zones_broadcast
-    Server sends: { "type": "zone_deleted", "activity_id": <int> }
-    """
-
-    async def connect(self):
-        token = self.scope['query_string'].decode().split('token=')[-1].split('&')[0] if b'token=' in self.scope['query_string'] else ''
-
-        if not token:
-            await self.close(code=4001)
-            return
-
-        try:
-            access_token = AccessToken(token)
-            self.user_id = access_token['user_id']
-        except (InvalidToken, TokenError, KeyError):
-            await self.close(code=4001)
-            return
-
-        self.group_name = 'zones_broadcast'
-        await self.channel_layer.group_add(self.group_name, self.channel_name)
-        await self.accept()
-
-    async def disconnect(self, close_code):
-        if hasattr(self, 'group_name'):
-            await self.channel_layer.group_discard(self.group_name, self.channel_name)
-
-    async def receive(self, text_data):
-        pass
-
-    async def zone_deleted(self, event):
-        await self.send(text_data=json.dumps({
-            'type': 'zone_deleted',
-            'activity_id': event['activity_id'],
-        }))
+    _group_send('zones_broadcast', {'type': 'zone_deleted', 'activity_id': activity_id})

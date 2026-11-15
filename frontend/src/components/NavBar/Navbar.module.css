@@ -1,162 +1,168 @@
+/* ── Меню: скляна кнопка-«бургер» і картка, що випадає з-під неї ──────── */
+
 .root {
   position: relative;
-  z-index: 1000;
+  z-index: var(--z-dropdown);
 }
 
-/* ---------------------------------------------------------------- burger */
-
+/* ---------- Кнопка ---------- */
 .burger {
-  --size: 42px;
   position: relative;
-  z-index: 9999;
   display: grid;
   place-items: center;
-  width: var(--size);
-  height: var(--size);
-  border: 1px solid var(--color-line, #e5e5e5);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 8px 20px rgba(11, 11, 12, 0.08);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: var(--glass-border);
+  box-shadow: var(--glass-shadow);
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background 0.2s ease, transform 0.2s ease;
+  transition: background 0.2s var(--ease-standard), var(--press);
 }
 
-.burger:active {
-  transform: scale(0.92);
+@media (hover: hover) {
+  .burger:hover {
+    background: var(--card);
+  }
 }
 
+.burgerOpen {
+  background: var(--card);
+}
+
+/* три риски складаються в хрестик */
 .burgerLine {
   position: absolute;
-  left: 11px;
-  width: 20px;
+  left: 50%;
+  width: 18px;
   height: 2px;
+  margin-left: -9px;
   border-radius: 2px;
-  background: #1a1a1a;
-  transform-origin: center;
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+  background: var(--ink);
+  transition: transform 0.3s var(--ease-spring), opacity 0.2s var(--ease-standard);
 }
 
-.burgerLine:nth-child(1) {
-  top: 15px;
-}
-.burgerLine:nth-child(2) {
-  top: 20px;
-}
-.burgerLine:nth-child(3) {
-  top: 25px;
-}
+.burgerLine:nth-child(1) { top: 16px; }
+.burgerLine:nth-child(2) { top: 21px; }
+.burgerLine:nth-child(3) { top: 26px; }
 
-.burgerOpen .burgerLine:nth-child(1) {
-  transform: translateY(5px) rotate(45deg);
-}
-.burgerOpen .burgerLine:nth-child(2) {
-  opacity: 0;
-}
-.burgerOpen .burgerLine:nth-child(3) {
-  transform: translateY(-5px) rotate(-45deg);
-}
+.burgerOpen .burgerLine:nth-child(1) { transform: translateY(5px) rotate(45deg); }
+.burgerOpen .burgerLine:nth-child(2) { opacity: 0; }
+.burgerOpen .burgerLine:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
 
+/* число нових сповіщень на кнопці */
 .burgerBadge {
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  place-items: center;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 999px;
-  background: #d3372d;
+  border: 2px solid var(--card);
+  border-radius: var(--r-pill);
+  box-sizing: content-box;
+  background: var(--danger);
   color: #fff;
-  font-size: 10px;
+  font-size: 0.6875rem;
   font-weight: 700;
-  display: grid;
-  place-items: center;
   line-height: 1;
-  z-index: 1;
+  animation: badge-pop 0.4s var(--ease-pop) both;
 }
 
-/* ----------------------------------------------------------------- menu */
+@keyframes badge-pop {
+  from { transform: scale(0.4); opacity: 0; }
+}
 
+/* ---------- Картка меню ---------- */
 .menu {
   position: fixed;
-  top: 72px;
-  left: 16px;
-  right: 16px;
-  z-index: 950;
-  min-height: 280px;
-  max-height: min(56vh, 420px);
-  background: rgba(255, 255, 255, 0.98);
-  border: 1px solid rgba(20, 20, 20, 0.08);
-  border-radius: 24px;
-  box-shadow: 0 18px 40px rgba(20, 20, 20, 0.16);
-  padding: 14px 14px 16px;
-  transform-origin: top center;
-  transform: translateY(-10px) scale(0.98);
+  top: calc(var(--edge-top) + 54px);
+  left: var(--edge);
+  right: var(--edge);
+  max-height: calc(100dvh - var(--edge-top) - 54px - var(--edge-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  border-radius: var(--r-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+  transform-origin: top right;
+  transform: translateY(-8px) scale(0.97);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  overflow: hidden;
-  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+  transition: transform 0.32s var(--ease-spring), opacity 0.2s var(--ease-standard), visibility 0s 0.32s;
 }
 
 .menuOpen {
-  transform: translateY(0) scale(1);
+  transform: none;
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  transition: transform 0.32s var(--ease-spring), opacity 0.2s var(--ease-standard), visibility 0s;
 }
 
 .list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
+/* пункти з'являються каскадом (затримку ставить Navbar.jsx) */
 .item {
   opacity: 0;
-  transform: translateY(-8px);
-  transition: opacity 0.28s ease, transform 0.28s ease;
+  transform: translateY(-6px);
+  transition: opacity 0.26s var(--ease-out), transform 0.26s var(--ease-out);
 }
 
 .menuOpen .item {
   opacity: 1;
-  transform: translateY(0);
+  transform: none;
 }
 
+/* великі пункти під палець */
 .itemLink {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 12px 14px;
-  border: none;
+  min-height: 52px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: var(--r-md);
   background: transparent;
-  border-radius: 14px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  color: #1a1a1a;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-align: left;
   text-decoration: none;
   cursor: pointer;
-  text-align: left;
-  transition: background 0.18s ease, color 0.18s ease;
+  transition: background 0.18s var(--ease-standard), var(--press);
 }
 
-.itemLink:hover,
-.itemLink:focus-visible {
-  background: rgba(20, 20, 20, 0.06);
+@media (hover: hover) {
+  .itemLink:hover {
+    background: var(--hover);
+  }
 }
 
 .itemIcon {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
-  border-radius: 10px;
-  background: rgba(20, 20, 20, 0.05);
-  color: #1a1a1a;
+  border-radius: var(--r-sm);
+  background: var(--control);
+  color: var(--ink);
 }
 
 .itemLabel {
@@ -164,174 +170,96 @@
   min-width: 0;
 }
 
-.itemBadge {
-  margin-left: auto;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(20, 20, 20, 0.06);
-  color: #1a1a1a;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.notifBadge {
-  margin-left: auto;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: #d3372d;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
-  line-height: 1;
-}
-
-.itemDisabled {
-  opacity: 0.7;
-  cursor: default;
-}
-
-.itemActive {
-  background: color-mix(in srgb, var(--accent, #c6f135) 55%, white);
+/* обраний пункт — бліда лаймова плитка (навігація), а не чорна */
+.itemActive,
+.itemActive:hover {
+  background: var(--accent-soft);
 }
 
 .itemActive .itemIcon {
-  background: color-mix(in srgb, var(--accent, #c6f135) 85%, white);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
+.notifBadge {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--danger);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ---------- Перемикач (тема, рух) — чорний, коли увімкнено ---------- */
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--control-active);
+  transition: background 0.2s var(--ease-standard);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.3s var(--ease-pop);
+}
+
+[aria-checked='true'] > .switch {
+  background: var(--btn-bg);
+}
+
+[aria-checked='true'] > .switch::after {
+  background: var(--btn-text);
+  transform: translateX(16px);
+}
+
+/* ---------- Вихід ---------- */
 .itemLogout {
-  color: #d3372d;
+  color: var(--danger);
 }
 
 .itemLogout .itemIcon {
-  background: rgba(211, 55, 45, 0.1);
-  color: #d3372d;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
-.itemLogout:hover {
-  background: rgba(211, 55, 45, 0.08);
+@media (hover: hover) {
+  .itemLogout:hover {
+    background: var(--danger-soft);
+  }
 }
 
 .divider {
   height: 1px;
-  margin: 8px 2px;
-  background: rgba(20, 20, 20, 0.08);
+  margin: 6px 12px;
+  background: var(--line-soft);
 }
 
-/* -------------------------------------------------------- logout modal */
-
-.modalOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1050;
-  background: rgba(15, 15, 15, 0.4);
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  animation: fadeIn 0.2s ease;
-}
-
-.modal {
-  width: 100%;
-  max-width: 340px;
-  background: #fff;
-  border-radius: 20px;
-  padding: 24px 20px 20px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
-  animation: popIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.modalTitle {
-  margin: 0 0 8px;
-  font-size: 18px;
-  font-weight: 700;
-  color: #1a1a1a;
-}
-
-.modalText {
-  margin: 0 0 20px;
-  font-size: 14px;
-  line-height: 1.4;
-  color: rgba(20, 20, 20, 0.6);
-}
-
-.modalActions {
-  display: flex;
-  gap: 10px;
-}
-
-.modalCancel,
-.modalConfirm {
-  flex: 1;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: none;
-  font: inherit;
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
-}
-
-.modalCancel:active,
-.modalConfirm:active {
-  transform: scale(0.97);
-}
-
-.modalCancel {
-  background: rgba(20, 20, 20, 0.06);
-  color: #1a1a1a;
-}
-
-.modalConfirm {
-  background: #d3372d;
-  color: #fff;
-}
-
-.modalConfirm:disabled,
-.modalCancel:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes popIn {
-  from { opacity: 0; transform: scale(0.92) translateY(8px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
-
+/* ---------- ПК: кнопка в правому верхньому куті, меню — вузька картка під нею ---------- */
 @media (min-width: 769px) {
   .burger {
     position: fixed;
-    top: 20px;
-    right: 20px;
+    top: var(--edge-top);
+    right: var(--edge);
   }
+
   .menu {
-    top: 72px;
     left: auto;
-    right: 20px;
-    width: 260px;
-    max-width: 260px;
-    min-height: auto;
-    max-height: none;
-    height: auto;
-    border-radius: 18px;
-    transform-origin: top right;
-    transform: scale(0.96) translateY(-6px);
-  }
-  .menuOpen {
-    transform: scale(1) translateY(0);
-  }
-  .itemLink {
-    font-size: 14.5px;
+    width: 300px;
   }
 }

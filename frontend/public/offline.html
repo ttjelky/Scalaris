@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ececec" />
+    <title>Scalaris — немає мережі</title>
+    <style>
+      :root { --ink: #121212; --muted: rgba(18, 18, 18, 0.58); --bg: #ececec; --card: #fff; --accent: #c6f135; color-scheme: light dark; }
+      @media (prefers-color-scheme: dark) { :root { --ink: #f4f4f4; --muted: rgba(244, 244, 244, 0.6); --bg: #121212; --card: #232327; } }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      main { max-width: 360px; padding: 30px 26px; border-radius: 28px; background: var(--card); text-align: center; box-shadow: 0 10px 30px rgba(18, 18, 18, 0.08); }
+      .dot { width: 14px; height: 14px; margin: 0 auto 18px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); }
+      h1 { margin: 0 0 8px; font-size: 1.375rem; font-weight: 600; letter-spacing: -0.03em; }
+      p { margin: 0 0 22px; color: var(--muted); line-height: 1.5; }
+      button { min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--ink); color: var(--card); font: inherit; font-weight: 600; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="dot"></div>
+      <h1>Немає мережі · No connection</h1>
+      <p>Scalaris потребує інтернету, щоб показувати людей поруч. Перевір з’єднання й спробуй ще раз.</p>
+      <button onclick="location.reload()">Спробувати ще · Retry</button>
+    </main>
+  </body>
+</html>

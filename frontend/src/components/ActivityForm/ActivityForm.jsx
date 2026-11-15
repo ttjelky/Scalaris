@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
+import { TILE_MAX_ZOOM, TILE_URL, pickerIcon } from '../../lib/mapTiles';
 import api from '../../api/axios';
 import { getFriends } from '../../api/friends';
-import styles from './ActivityForm.module.css';
-import { TILE_MAX_ZOOM, TILE_URL } from '../Map/tiles';
+// Усі чотири форми активностей мають один вигляд — стилі спільні
+import styles from '../../styles/sheetForm.module.css';
+import { mapActivityErrors } from '../../utils/formErrors';
 
+import { t } from '../../i18n';
 function ErrorIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style={{ flexShrink: 0 }}>
@@ -52,7 +55,8 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
     if (markerRef.current) {
       markerRef.current.setLatLng(p);
     } else {
-      markerRef.current = L.marker(p, { draggable: true }).addTo(mapRef.current);
+      const icon = pickerIcon();
+      markerRef.current = L.marker(p, { draggable: true, ...(icon ? { icon } : {}) }).addTo(mapRef.current);
       markerRef.current.on('dragend', (e) => {
         const q = e.target.getLatLng();
         setLatLng([q.lat, q.lng]);
@@ -111,16 +115,16 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
 
   const validate = () => {
     const errs = {};
-    if (selectedParticipants.length < 1) errs.participants = 'Обери хоча б одного учасника.';
-    if (selectedParticipants.length > 8) errs.participants = 'Максимум 8 учасників.';
-    if (!latLng) errs.location = 'Постав мітку на карті.';
+    if (selectedParticipants.length < 1) errs.participants = t('Обери хоча б одного учасника.');
+    if (selectedParticipants.length > 8) errs.participants = t('Максимум 8 учасників.');
+    if (!latLng) errs.location = t('Постав мітку на карті.');
     setClientErrors(errs);
     return Object.keys(errs).length === 0;
   };
 
   const handleUseMyLocation = () => {
     if (!navigator.geolocation) {
-      setClientErrors((s) => ({ ...s, location: 'Геолокація недоступна в цьому браузері.' }));
+      setClientErrors((s) => ({ ...s, location: t('Геолокація недоступна в цьому браузері.') }));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -134,7 +138,7 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
         setClientErrors((s) => ({ ...s, location: undefined }));
       },
       () => {
-        setClientErrors((s) => ({ ...s, location: 'Не вдалося отримати поточну позицію.' }));
+        setClientErrors((s) => ({ ...s, location: t('Не вдалося отримати поточну позицію.') }));
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -148,8 +152,8 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
     setSubmitting(true);
     try {
       const body = {
-        title: 'Збір',
-        category: 'hangout',
+        title: t('Збір'),
+        category: 'gathering',
         latitude: latLng[0],
         longitude: latLng[1],
         started_at: new Date().toISOString(),
@@ -160,11 +164,10 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
       const { data } = await api.post('/activities/', body);
       if (onCreated) onCreated(data);
     } catch (err) {
-      if (err?.response?.data) {
-        setErrors(err.response.data);
-      } else {
-        setErrors({ non_field_errors: ['Неочікувана помилка. Спробуйте пізніше.'] });
-      }
+      // помилки — під свої поля; решта — одним рядком над кнопками
+      const { fields, general } = mapActivityErrors(err);
+      setClientErrors((prev) => ({ ...prev, ...fields }));
+      setErrors(general);
     } finally {
       setSubmitting(false);
     }
@@ -173,7 +176,8 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
       <div className={styles.field}>
-        <label>Місце збору *</label>
+        <label>{t('Місце збору')}</label>
+        <p className={styles.hint}>{t('Торкнись карти або перетягни точку.')}</p>
         <div className={styles.mapPreview} ref={mapContainerRef} />
         <div className={styles.mapActions}>
           <button type="button" className={styles.locationBtn} onClick={handleUseMyLocation}>
@@ -181,7 +185,7 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
               <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2" />
               <path d="M12 2V5M12 19V22M2 12H5M19 12H22" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
-            Моя позиція
+            {t('Моя позиція')}
           </button>
           {latLng && (
             <span className={styles.coordsHint}>
@@ -193,29 +197,30 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
       </div>
 
       <div className={styles.field}>
-        <label>Учасники (1–8)</label>
+        <label>{t('Учасники')}</label>
+        <p className={styles.hint}>{t('Від 1 до 8 — друзі або люди поруч.')}</p>
         <div className={styles.filterToggle}>
           <button
             type="button"
             className={`${styles.filterBtn} ${participantFilter === 'all' ? styles.filterBtnActive : ''}`}
             onClick={() => setParticipantFilter('all')}
           >
-            Усі
+            {t('Усі')}
           </button>
           <button
             type="button"
             className={`${styles.filterBtn} ${participantFilter === 'friends' ? styles.filterBtnActive : ''}`}
             onClick={() => setParticipantFilter('friends')}
           >
-            Друзі
+            {t('Друзі')}
           </button>
         </div>
         <div className={styles.participantsList}>
           {displayedUsers.length === 0 && (
             <div className={styles.empty}>
               {participantFilter === 'friends'
-                ? 'Немає друзів поруч'
-                : 'Немає доступних користувачів поруч'}
+                ? t('Немає друзів поруч')
+                : t('Немає доступних користувачів поруч')}
             </div>
           )}
           {displayedUsers.map((u) => {
@@ -242,19 +247,13 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
       </div>
 
       {errors && (
-        <div className={styles.serverErrors}>
-          {typeof errors === 'string'
-            ? <div>{errors}</div>
-            : Object.entries(errors).map(([k, v]) => (
-                <div key={k}><strong>{k}:</strong> {Array.isArray(v) ? v.join('; ') : String(v)}</div>
-              ))}
-        </div>
+        <div className={styles.serverErrors} role="alert">{errors}</div>
       )}
 
       <div className={styles.actions}>
-        <button type="button" onClick={onCancel} className={styles.cancelBtn}>Скасувати</button>
+        <button type="button" onClick={onCancel} className={styles.cancelBtn}>{t('Скасувати')}</button>
         <button type="submit" className={styles.submitBtn} disabled={submitting}>
-          {submitting ? 'Створюємо…' : 'Зібратися'}
+          {submitting ? t('Створюємо…') : t('Зібратися')}
         </button>
       </div>
     </form>

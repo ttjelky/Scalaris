@@ -31,7 +31,7 @@ class FriendSystemTests(BaseAPITestCase):
 
         friends = self.client.get('/api/users/me/friends/')
         self.assertEqual(friends.status_code, 200)
-        usernames = [u['username'] for u in friends.data['results']]
+        usernames = [u['username'] for u in friends.data]
         self.assertIn('alice', usernames)
 
     def test_auto_accept_when_both_users_send_requests(self):

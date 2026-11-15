@@ -1,0 +1,38 @@
+.trigger {
+  composes: textButton from '../../styles/controls.module.css';
+}
+
+.sent {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.reason {
+  composes: chip from '../../styles/controls.module.css';
+  min-height: 36px;
+  font-size: 0.8125rem;
+}
+
+.reasonActive {
+  composes: chipActive from '../../styles/controls.module.css';
+}
+
+.details {
+  composes: textarea from '../../styles/controls.module.css';
+  min-height: 80px;
+  margin-top: 12px;
+}
+
+.error {
+  composes: fieldError from '../../styles/controls.module.css';
+  margin-top: 8px;
+}

@@ -26,9 +26,15 @@ Open the map, see who around you is up for something right now, and start a meet
   - *Quest* — whoever covers the most kilometres in the time limit wins
 - **Custom clustering** — when avatars pile up they merge into counted clusters
 - **Real time** — invitations, positions and notifications over WebSockets (Django Channels + Redis)
-- **Friends and privacy** — friend requests, hide yourself from the map, show yourself to friends only, block or report users
-- **Sign-in** — email + password with reset by email, or Discord OAuth2
-- **Mobile-first UI** — designed for people outdoors, not at a desk
+- **Server-side game logic** — arrival at a meetup, checkpoints passed in order and quest kilometres are all detected from location updates on the server (with GPS-jump protection), and timed activities end on their own
+- **Activity chat and invites** — participants chat in real time; the host can invite more people after the start
+- **Friends and privacy** — friend requests; strangers see an approximate position (~200 m) and only friends see your phone (configurable); hide from the map or disappear for a few hours; blocking cuts all ties; report users
+- **Account control** — change email and password (or set one after Discord sign-up), download your data, delete your account
+- **History and stats** — finished activities with your result; profile stats (activities, quest km, cross runs, wins)
+- **Push notifications and PWA** — invitations and friend requests arrive even when the app is closed; installable, with an offline page
+- **Sign-in** — email + password with reset by email, or Discord OAuth2 (with `state` protection)
+- **Ukrainian and English** — follows the device language, switchable in Settings
+- **Mobile-first UI** — designed for people outdoors, not at a desk; light and dark theme, reduced-motion mode
 
 ## Screenshots
 
@@ -125,7 +131,7 @@ Open **https://localhost:5174** in your browser.
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `SECRET_KEY` | **yes** | — | Django secret key (any random string) |
-| `DEBUG` | no | `True` | Django debug mode |
+| `DEBUG` | no | `False` | Debug mode. Set `True` for development. With `False` the app enables HTTPS redirect, HSTS and secure cookies |
 | `ALLOWED_HOSTS` | no | `localhost,127.0.0.1` | Comma-separated allowed hosts |
 | `DB_NAME` | no | `scalaris_db` | PostgreSQL database name |
 | `DB_USER` | no | `scalaris_user` | PostgreSQL user |
@@ -134,22 +140,38 @@ Open **https://localhost:5174** in your browser.
 | `DB_PORT` | no | `5432` | PostgreSQL port |
 | `REDIS_HOST` | no | `127.0.0.1` | Redis host (`redis` inside Docker) |
 | `REDIS_PORT` | no | `6379` | Redis port |
-| `EMAIL_HOST_USER` | for email | — | Gmail address for password reset emails |
+| `CHANNEL_LAYER` | no | `redis` | `memory` — run WebSockets without Redis (local development, single process only) |
+| `EMAIL_HOST_USER` | for email | — | Gmail address for password reset emails. Empty — emails are printed to the console |
 | `EMAIL_HOST_PASSWORD` | for email | — | Gmail app password |
 | `DEFAULT_FROM_EMAIL` | no | same as `EMAIL_HOST_USER` | Sender address |
-| `FRONTEND_URL` | no | `https://localhost:5174` | Used in reset-link emails |
-| `GDAL_LIBRARY_PATH` | only local | platform-dependent | Path to GDAL library |
-| `GEOS_LIBRARY_PATH` | only local | platform-dependent | Path to GEOS library |
+| `FRONTEND_URL` | no | `https://localhost:5174` | Frontend address: reset-link emails, Discord redirect, CORS and CSRF |
+| `CORS_ALLOWED_ORIGINS` | no | — | Extra frontend origins, comma-separated |
+| `GDAL_LIBRARY_PATH` | only local | platform-dependent | Path to GDAL library (used only if the file exists; not needed in Docker) |
+| `GEOS_LIBRARY_PATH` | only local | platform-dependent | Path to GEOS library (same) |
 | `DISCORD_CLIENT_ID` | no | — | Discord OAuth client ID |
 | `DISCORD_CLIENT_SECRET` | no | — | Discord OAuth client secret |
 | `DISCORD_REDIRECT_URI` | no | `https://localhost:5174/oauth/discord/callback` | Discord OAuth redirect URI |
-| `AUTH_COOKIE_SECURE` | no | `False` | Set `True` in production over HTTPS |
+| `AUTH_COOKIE_SECURE` | no | `False` | Forced to `True` when `DEBUG=False` |
+| `SERVE_MEDIA` | no | same as `DEBUG` | Let Django serve `/media/` (avatars) when there is no nginx/Caddy in front |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | for push | — | Web Push keys — generate with `python manage.py generate_vapid_keys` |
+| `VAPID_SUBJECT` | no | `mailto:<DEFAULT_FROM_EMAIL>` | Contact for push services |
 
 ### `frontend/.env`
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `VITE_DISCORD_CLIENT_ID` | no | — | Discord Application client ID (public, safe for frontend) |
+| `VITE_API_PROXY_TARGET` | no | `http://127.0.0.1:8000` | Backend address for the Vite dev proxy |
+| `VITE_MAP_TILES` | no | OpenStreetMap | Custom tile server URL (`…/{z}/{x}/{y}.png`) |
+| `VITE_MAP_TILES_FILTER` | no | — | `off` — disable the grey CSS filter (for tiles that are already monochrome) |
+
+### Scheduled task
+
+Timed cross runs and quests also expire lazily when someone opens the map, but run this every few minutes in production (cron, systemd timer or a scheduler of your platform):
+
+```bash
+python manage.py expire_activities
+```
 
 ---
 
@@ -313,7 +335,7 @@ Base URL: `http://127.0.0.1:8000/api/`
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `activities/` | Bearer | List activities (paginated) |
+| GET | `activities/` | Bearer | Activities you can see: yours, ones you're invited to, visible game zones (paginated) |
 | POST | `activities/` | Bearer | Create activity |
 | GET | `activities/<id>/` | Bearer | Activity detail |
 | PUT/PATCH | `activities/<id>/` | Bearer | Update activity |
@@ -321,11 +343,16 @@ Base URL: `http://127.0.0.1:8000/api/`
 | GET | `activities/near-me/` | Bearer | Activities near current location |
 | GET | `activities/zones/nearby/` | Bearer | Game zones near location |
 | GET | `activities/my-active/` | Bearer | User's active activity |
-| POST | `activities/<id>/leave/` | Bearer | Leave activity |
-| POST | `activities/<id>/hide/` | Bearer | Hide activity from map |
-| GET | `activities/<id>/checkpoints/` | Bearer | List checkpoints |
-| POST | `activities/<id>/checkpoints/` | Bearer | Add checkpoint |
-| GET | `activities/online-count/` | Bearer | Number of online users |
+| POST | `activities/<id>/leave/` | Bearer | Participant leaves; host cancels for everyone |
+| POST | `activities/<id>/hide/` | Bearer | Hide a game zone from your map |
+| POST | `activities/<id>/invite/` | Bearer | Host invites more people (`participant_ids`) |
+| GET/POST | `activities/<id>/messages/` | Bearer | Participants' chat (`?before=<id>` for older) |
+| POST | `activities/<id>/checkpoints/<cp>/pass/` | Bearer | Manual checkpoint pass (must be the next one and within its radius) |
+| GET | `activities/<id>/checkpoints/progress/` | Bearer | Your checkpoint progress |
+| GET | `activities/history/` | Bearer | Your finished and cancelled activities (paginated) |
+| GET | `activities/online-count/` | — | Number of online users |
+
+Arrival, checkpoints and quest distance are recorded automatically from `POST activities/locations/` — clients don't need to call anything else.
 
 ### Locations
 
@@ -333,7 +360,20 @@ Base URL: `http://127.0.0.1:8000/api/`
 |--------|----------|------|-------------|
 | GET | `activities/locations/` | Bearer | List locations |
 | POST | `activities/locations/` | Bearer | Create location |
-| GET | `activities/locations/nearby/` | Bearer | Locations near coordinates |
+| GET | `activities/locations/nearby/` | Bearer | People nearby: radius capped at 10 km, positions older than 30 min hidden, approximate (~200 m) for strangers who chose it |
+
+### Account & settings
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET/PATCH | `users/me/` | Bearer | Profile and privacy settings (`phone_visibility`, `location_precision`, `hidden_until`, `is_visible_on_map`) |
+| POST | `users/me/password/` | Bearer | Change password (or set the first one after Discord sign-up) |
+| POST | `users/me/email/` | Bearer | Change email (password required if set) |
+| GET | `users/me/export/` | Bearer | Download all your data as JSON |
+| POST | `users/me/delete/` | Bearer | Delete the account permanently |
+| GET | `users/<id>/stats/` | Bearer | Profile stats |
+| GET | `users/me/push/config/` | Bearer | Public VAPID key (or `null` if push is off) |
+| POST/DELETE | `users/me/push/` | Bearer | Subscribe / unsubscribe this browser |
 
 ### Invitations
 
@@ -345,12 +385,18 @@ Base URL: `http://127.0.0.1:8000/api/`
 
 ### WebSocket Endpoints
 
-Connect via `ws://127.0.0.1:8000/api/ws/<path>/` with JWT token as query parameter.
+Connect to `ws://127.0.0.1:8000/api/ws/<path>/`, then authenticate with the **first message** — the token is never put in the URL (it would end up in proxy and server logs):
+
+```json
+{"type": "auth", "token": "<access token>"}
+```
+
+Until then any other message closes the socket with code `4001`; `4003` means you're not a participant. The Origin must match `ALLOWED_HOSTS`.
 
 | Path | Description |
 |------|-------------|
 | `ws/notifications/` | Real-time notification count updates |
-| `ws/activity/<id>/` | Real-time participant status for an activity |
+| `ws/activity/<id>/` | Participants (with avatar, checkpoints and quest km), end of the activity and chat messages |
 | `ws/zones/` | Broadcast when a game zone is deleted |
 
 ---
@@ -360,8 +406,7 @@ Connect via `ws://127.0.0.1:8000/api/ws/<path>/` with JWT token as query paramet
 ```bash
 # Backend (requires running Postgres with PostGIS)
 cd backend
-python manage.py test apps.users apps.activities
-python manage.py test api.tests
+python manage.py test apps api.tests
 
 # Frontend
 cd frontend
@@ -374,17 +419,12 @@ npm run test:watch    # watch mode
 ## Linting & Formatting
 
 ```bash
-# Backend (Python)
-cd backend
-black .
-isort .
-flake8
-
 # Frontend (JS/JSX)
 cd frontend
-npx eslint .
-npx prettier --write .
+npm run lint
 ```
+
+CI (`.github/workflows/ci.yml`) runs frontend lint, tests and build, and backend tests against PostGIS on every push and pull request.
 
 ---
 
@@ -409,7 +449,13 @@ Ensure backend is running on port 8000. Vite proxies `/api/ws/` automatically.
 Set `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD` in `backend/.env`. For Gmail, use an [App Password](https://myaccount.google.com/apppasswords), not your regular password.
 
 ### CORS errors
-Backend allows `https://localhost:5174` and `https://127.0.0.1:5174` by default. If you changed the frontend port, update `CORS_ALLOWED_ORIGINS` in `backend/config/settings.py`.
+The backend allows `FRONTEND_URL` plus anything in `CORS_ALLOWED_ORIGINS` (both in `backend/.env`). With `DEBUG=True` it also allows `https://localhost:*` and your LAN (`https://192.168.*`).
+
+### Map shows "API KEY REQUIRED" or is blank
+CARTO basemaps now require a key; the app uses OpenStreetMap tiles by default. Set `VITE_MAP_TILES` to use your own tile server.
+
+### Push notifications toggle is disabled
+Either the server has no VAPID keys (`python manage.py generate_vapid_keys` → `backend/.env`), the browser blocked notifications for the site, or (on iPhone) the app isn't added to the Home Screen.
 
 ---
 

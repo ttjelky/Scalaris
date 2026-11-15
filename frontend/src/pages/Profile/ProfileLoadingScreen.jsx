@@ -1,13 +1,14 @@
 import styles from './ProfileLoadingScreen.module.css';
 
+import { t } from '../../i18n';
 export default function ProfileLoadingScreen() {
   return (
     <div className={styles.screen}>
       <div className={styles.overlayState}>
-        <div className={styles.lane} aria-hidden="true">
-          <span className={styles.laneDot} />
+        <div className="lane" aria-hidden="true">
+          <span className="lane__dot" />
         </div>
-        <p>Завантажуємо профіль…</p>
+        <p>{t('Завантажуємо профіль…')}</p>
       </div>
     </div>
   );

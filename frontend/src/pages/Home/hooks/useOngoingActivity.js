@@ -3,6 +3,7 @@ import api from '../../../api/axios';
 import useActivitySocket from '../../../hooks/useActivitySocket';
 import useElapsedTime from '../../../hooks/useElapsedTime';
 import { haversineDistanceKm, formatDistance } from '../../../utils/activity';
+import { t } from '../../../i18n';
 
 /**
  * Owns the full lifecycle of the "ongoing activity" (a.k.a. "Збір") view:
@@ -17,10 +18,10 @@ import { haversineDistanceKm, formatDistance } from '../../../utils/activity';
  *   setHideNonParticipants: Function,
  * }} params
  */
-export default function useOngoingActivity({ user, position, setSheetState, setHideNonParticipants }) {
+export default function useOngoingActivity({ user, position, setSheetState, setHideNonParticipants, onNotice }) {
   const [ongoingActivity, setOngoingActivity] = useState(null);
   const [leaving, setLeaving] = useState(false);
-  const ongoingElapsed = useElapsedTime(ongoingActivity?.started_at);
+  const ongoingElapsed = useElapsedTime(ongoingActivity?.activated_at || ongoingActivity?.started_at);
 
   const isCreator = ongoingActivity && user && ongoingActivity.creator?.id === user.id;
 
@@ -33,6 +34,7 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
           setOngoingActivity(data);
         }
       } catch {
+        // немає поточної активності або мережа — карта працює й без неї
       }
     })();
     return () => {
@@ -40,17 +42,32 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
     };
   }, []);
 
+  // Кінець кросу/квесту за часом вирішує сервер. Коли таймер на екрані дійшов
+  // до нуля — питаємо сервер, а не ховаємо активність самі.
+  const timeIsUp = Boolean(
+    ongoingActivity?.duration_seconds && ongoingElapsed >= ongoingActivity.duration_seconds * 1000
+  );
   useEffect(() => {
-    if (!ongoingActivity) return;
-    if (ongoingActivity.category !== 'cross' || !ongoingActivity.duration_seconds) return;
-    const remaining = ongoingActivity.duration_seconds * 1000 - ongoingElapsed;
-    if (remaining > 0) return;
-    setOngoingActivity(null);
-    setSheetState('collapsed');
-  }, [ongoingElapsed, ongoingActivity, setSheetState]);
+    if (!timeIsUp) return undefined;
+    let cancelled = false;
+    api.get('/activities/my-active/').then(({ data }) => {
+      if (cancelled) return;
+      if (!data || data.id !== ongoingActivity?.id) {
+        onNotice?.(t('Час вийшов — активність завершено'));
+        setOngoingActivity(data || null);
+        setSheetState('collapsed');
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeIsUp]);
 
-  const { participants: wsParticipants, cancelled: wsCancelled } =
-    useActivitySocket(ongoingActivity?.id || null);
+  const {
+    participants: wsParticipants,
+    cancelled: wsCancelled,
+    endReason,
+    incomingMessages,
+  } = useActivitySocket(ongoingActivity?.id || null);
 
   useEffect(() => {
     if (!ongoingActivity?.id) return;
@@ -61,10 +78,17 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
 
   useEffect(() => {
     if (wsCancelled && ongoingActivity) {
+      onNotice?.(
+        endReason === 'completed'
+          ? t('Активність завершено — усі на місці!')
+          : t('Автор скасував активність')
+      );
       setOngoingActivity(null);
+      setHideNonParticipants(false);
       setSheetState('collapsed');
     }
-  }, [wsCancelled, ongoingActivity, setSheetState]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wsCancelled]);
 
   const ongoingDistanceLabel = useMemo(() => {
     if (!position || !ongoingActivity?.latitude || !ongoingActivity?.longitude) return null;
@@ -110,30 +134,36 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
     };
   }, [ongoingActivity, user?.id, position]);
 
+  // Помилку не ковтаємо: якщо сервер не відпустив, активність лишається на екрані
+  const finish = () => {
+    setOngoingActivity(null);
+    setHideNonParticipants(false);
+    setSheetState('collapsed');
+  };
+
   const handleLeaveActivity = async () => {
     if (!ongoingActivity?.id || leaving) return;
     setLeaving(true);
     try {
       await api.post(`/activities/${ongoingActivity.id}/leave/`);
+      onNotice?.(isCreator ? t('Активність скасовано') : t('Ти вийшов(ла) з активності'));
+      finish();
     } catch {
+      onNotice?.(t('Не вдалося вийти. Перевір інтернет і спробуй ще раз.'));
     } finally {
       setLeaving(false);
-      setOngoingActivity(null);
-      setHideNonParticipants(false);
-      setSheetState('collapsed');
     }
   };
 
   const handleDeleteActivity = async () => {
     if (!ongoingActivity?.id || leaving) return;
     setLeaving(true);
-    setOngoingActivity(null);
-    setHideNonParticipants(false);
-    setSheetState('collapsed');
     try {
       await api.delete(`/activities/${ongoingActivity.id}/`);
+      onNotice?.(t('Активність видалено'));
+      finish();
     } catch {
-      // ignore
+      onNotice?.(t('Не вдалося видалити. Спробуй ще раз.'));
     } finally {
       setLeaving(false);
     }
@@ -151,5 +181,6 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
     checkpointsMapData,
     handleLeaveActivity,
     handleDeleteActivity,
+    incomingMessages,
   };
 }

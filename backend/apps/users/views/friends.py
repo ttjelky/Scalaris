@@ -4,8 +4,8 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api.consumers import notify_user
 from ..models import Block, FriendRequest, User
+from ..notify import notify, refresh_count
 from ..serializers import FriendRequestSerializer, UserPublicSerializer
 
 
@@ -59,13 +59,8 @@ class SendFriendRequestView(APIView):
             'friendship_status': 'request_sent',
         }
 
-        try:
-            from apps.activities.models import Invitation
-            fr_count = FriendRequest.objects.filter(to_user=target).count()
-            inv_count = Invitation.objects.filter(to_user=target, status='pending').count()
-            notify_user(target.pk, fr_count + inv_count)
-        except Exception:
-            pass
+        if created:
+            notify(target, 'Запит у друзі', f'{request.user.username} хоче додати тебе в друзі')
 
         return Response(payload, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
@@ -84,16 +79,8 @@ class AcceptFriendRequestView(APIView):
 
         FriendRequest.objects.filter(from_user=request.user, to_user=from_user).delete()
 
-        try:
-            from apps.activities.models import Invitation
-            fr_count = FriendRequest.objects.filter(to_user=from_user).count()
-            inv_count = Invitation.objects.filter(to_user=from_user, status='pending').count()
-            notify_user(from_user.pk, fr_count + inv_count)
-            fr_count_me = FriendRequest.objects.filter(to_user=request.user).count()
-            inv_count_me = Invitation.objects.filter(to_user=request.user, status='pending').count()
-            notify_user(request.user.pk, fr_count_me + inv_count_me)
-        except Exception:
-            pass
+        notify(from_user, 'Тепер ви друзі', f'{request.user.username} прийняв(ла) твій запит', url=f'/profile/{request.user.pk}')
+        refresh_count(request.user)
 
         return Response({'detail': 'Запит прийнято!'}, status=status.HTTP_200_OK)
 
@@ -113,13 +100,8 @@ class RejectFriendRequestView(APIView):
 
         friend_request.delete()
 
-        try:
-            from apps.activities.models import Invitation
-            fr_count = FriendRequest.objects.filter(to_user=other_user).count()
-            inv_count = Invitation.objects.filter(to_user=other_user, status='pending').count()
-            notify_user(other_user.pk, fr_count + inv_count)
-        except Exception:
-            pass
+        refresh_count(other_user)
+        refresh_count(request.user)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -135,12 +117,14 @@ class RemoveFriendView(APIView):
 
 
 class FriendsListView(generics.ListAPIView):
-    """GET /api/me/friends/ — мої друзі."""
+    """GET /api/me/friends/ — мої друзі (увесь список, без сторінок:
+    фронт фільтрує карту за друзями, і перша сторінка з 20 давала хибний фільтр)."""
     serializer_class = UserPublicSerializer
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = None
 
     def get_queryset(self):
-        return self.request.user.friends.all()
+        return self.request.user.friends.order_by('username')
 
 
 class SentFriendRequestsView(generics.ListAPIView):
@@ -149,7 +133,7 @@ class SentFriendRequestsView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return self.request.user.sent_friend_requests.select_related('to_user').all()
+        return self.request.user.sent_friend_requests.select_related('to_user').order_by('-created_at')
 
 
 class ReceivedFriendRequestsView(generics.ListAPIView):
@@ -158,4 +142,4 @@ class ReceivedFriendRequestsView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return self.request.user.received_friend_requests.select_related('from_user').all()
+        return self.request.user.received_friend_requests.select_related('from_user').order_by('-created_at')

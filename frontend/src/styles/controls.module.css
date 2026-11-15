@@ -1,0 +1,246 @@
+/* ── Єдині контроли проєкту ─────────────────────────────────────────────
+   Усі селектори тут — у :where(), тобто з нульовою специфічністю: так
+   уточнення в компоненті (.send { padding: 0 }) завжди перемагають базу,
+   незалежно від того, в якому порядку Vite підвантажить CSS.
+   Кнопки, поля, чипи й повідомлення про помилку. Компоненти не пишуть власних,
+   а підключають ці через composes:
+     .submitBtn { composes: primary from '../../styles/controls.module.css'; }
+   primary — головна дія (чорна пігулка); ghost — другорядна (сіра підкладка);
+   danger — «вийти», «заблокувати», «видалити» (бліда червона підкладка);
+   destructive — підтвердження небезпечної дії в діалозі (насичений червоний). */
+
+/* ---------- Кнопки ---------- */
+:where(.button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--r-pill);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-standard), color 0.2s var(--ease-standard),
+    opacity 0.2s var(--ease-standard), filter 0.2s var(--ease-standard), var(--press);
+}
+
+:where(.button):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.primary {
+  composes: button;
+}
+
+:where(.primary) {
+  background: var(--btn-bg);
+  color: var(--btn-text);
+}
+
+.ghost {
+  composes: button;
+}
+
+:where(.ghost) {
+  background: var(--control);
+  color: var(--ink);
+}
+
+.danger {
+  composes: button;
+}
+
+:where(.danger) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.destructive {
+  composes: button;
+}
+
+:where(.destructive) {
+  background: var(--danger);
+  color: #fff;
+}
+
+/* hover — без підйому: лише трохи темніше */
+@media (hover: hover) {
+  :where(.primary):hover:not(:disabled),
+  :where(.destructive):hover:not(:disabled) {
+    filter: brightness(0.9);
+  }
+
+  :root[data-theme='dark'] :where(.primary):hover:not(:disabled) {
+    filter: brightness(0.86);
+  }
+
+  :where(.ghost):hover:not(:disabled) {
+    background: var(--control-active);
+  }
+
+  :where(.danger):hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger) 16%, var(--card));
+  }
+}
+
+/* текстова кнопка без підкладки: «Забули пароль?», «Скасувати запит» */
+:where(.textButton) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.2s var(--ease-standard), var(--press);
+}
+
+:where(.textButton):hover:not(:disabled) {
+  color: var(--ink);
+}
+
+:where(.textButton):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- Чипи: вибір із кількох (тривалість, учасники, фільтр) ---------- */
+:where(.chip) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--control);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-standard), color 0.2s var(--ease-standard), var(--press);
+}
+
+@media (hover: hover) {
+  :where(.chip):hover:not(:disabled) {
+    background: var(--control-active);
+  }
+}
+
+/* обраний чип — чорний, як перемикач */
+:where(.chipActive),
+:where(.chipActive):hover:not(:disabled) {
+  background: var(--btn-bg);
+  color: var(--btn-text);
+}
+
+/* ---------- Поля ---------- */
+:where(.fieldLabel) {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+:where(.input) {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--control);
+  color: var(--ink);
+  /* 16px — інакше iOS збільшує сторінку при фокусі */
+  font-size: 1rem;
+  line-height: 1.4;
+  appearance: none;
+  outline: none;
+  transition: background 0.15s var(--ease-standard), border-color 0.15s var(--ease-standard),
+    box-shadow 0.15s var(--ease-standard);
+}
+
+:where(.input)::placeholder {
+  color: var(--faint);
+}
+
+@media (hover: hover) {
+  :where(.input):hover:not(:focus) {
+    background: var(--control-active);
+  }
+}
+
+:where(.input):focus {
+  border-color: var(--ink);
+  background: var(--card);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+/* поле з помилкою — заливка кольором помилки, а не червона рамка */
+:where(.inputError) {
+  background: var(--danger-soft);
+}
+
+.textarea {
+  composes: input;
+}
+
+:where(.textarea) {
+  min-height: 96px;
+  resize: vertical;
+}
+
+:where(.fieldError) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+/* помилка всієї форми — бліда плашка з текстом кольору помилки */
+:where(.formError) {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+/* ---------- Аватар-заглушка: перша літера на лаймі ---------- */
+:where(.avatar) {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  line-height: 1;
+}
+
+:where(.avatar) img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

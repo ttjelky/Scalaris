@@ -41,7 +41,7 @@ class ActivityModelTests(TestCase):
         self.invitee = User.objects.create_user(username='bob', email='b@example.com', password='pw')
         self.activity = Activity.objects.create(
             creator=self.creator, title='Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.PENDING,
         )
 
@@ -104,7 +104,7 @@ class InvitationModelTests(TestCase):
         self.invitee = User.objects.create_user(username='bob', email='b@example.com', password='pw')
         self.activity = Activity.objects.create(
             creator=self.creator, title='Walk', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.WALK,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.ACTIVE,
         )
         self.invitation = Invitation.objects.create(
@@ -194,7 +194,7 @@ class ModelStrTests(TestCase):
     def test_activity_str(self):
         activity = Activity.objects.create(
             creator=self.creator, title='Morning Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
         )
         self.assertIn('Morning Run', str(activity))
         self.assertIn('alice', str(activity))
@@ -210,7 +210,7 @@ class ModelStrTests(TestCase):
     def test_invitation_str(self):
         activity = Activity.objects.create(
             creator=self.creator, title='Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
         )
         inv = Invitation.objects.create(from_user=self.creator, to_user=self.invitee, activity=activity)
         result = str(inv)

@@ -1,28 +1,17 @@
+/* Назва збору над його точкою — чорна пігулка з лаймовим текстом */
 :global(.map-gathering-label) {
-  background: var(--color-ink, #0b0b0c);
-  color: var(--color-accent, #c6ff3d);
-  border: none;
-  border-radius: var(--radius-pill, 999px);
-  padding: 4px 11px;
-  font-family: var(--font-display, inherit);
-  font-weight: 800;
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+  padding: 5px 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: #121212;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
   white-space: nowrap;
+  box-shadow: var(--shadow-sm);
   pointer-events: none;
 }
 
 :global(.map-gathering-label)::before {
   display: none;
-}
-
-.routeLine {
-  stroke: var(--color-ink, #0b0b0c);
-  stroke-width: 4px;
-  stroke-opacity: 0.8;
-  stroke-linecap: round;
-  stroke-dasharray: 1, 10;
-  fill: none;
 }

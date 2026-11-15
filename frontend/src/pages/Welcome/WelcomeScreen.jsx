@@ -5,15 +5,24 @@ import useDocumentBackground from '../../hooks/useDocumentBackground';
 import useSlideshow from '../../hooks/useSlideshow';
 import styles from './WelcomeScreen.module.css';
 
-import slide1 from '../../assets/welcome/street-1.webp';
-import slide2 from '../../assets/welcome/street-2.webp';
-import slide3 from '../../assets/welcome/street-3.webp';
-import slide4 from '../../assets/welcome/street-4.webp';
+import slide1 from '../../assets/Welcome/street-1.webp';
+import slide2 from '../../assets/Welcome/street-2.webp';
+import slide3 from '../../assets/Welcome/street-3.webp';
+import slide4 from '../../assets/Welcome/street-4.webp';
 
+import { t } from '../../i18n';
 const DEFAULT_SLIDES = [slide1, slide2, slide3, slide4];
 
+// Що можна робити в Scalaris — пастельні пігулки тих самих тонів, що й на карті
+const ACTIVITIES = [
+  { id: 'gathering', label: t('Збір') },
+  { id: 'cross', label: t('Крос') },
+  { id: 'zone', label: t('Ігрова зона') },
+  { id: 'quest', label: t('Квест') },
+];
+
 export default function WelcomeScreen({ images, backgroundImage }) {
-  useDocumentBackground('#0e0e10');
+  useDocumentBackground('#0b0b0c');
   const slides = images ?? (backgroundImage ? [backgroundImage] : DEFAULT_SLIDES);
 
   const reduceMotion = useMemo(
@@ -44,25 +53,35 @@ export default function WelcomeScreen({ images, backgroundImage }) {
 
       <header className={styles.header}>
         <img src={logo} alt="Scalaris" className={styles.logo} />
+        <span className={styles.meta}>{t('Вулиці · люди · рух')}</span>
       </header>
 
       <div className={styles.content}>
-        <h1 className={styles.title}>Scalaris</h1>
         <p className={styles.subtitle}>
-          Час вийти на вулицю!
-          <br />
-          Знаходь людей поруч і вирушай у подорож.
+          <span className={styles.hl}>{t('Час вийти на вулицю!')}</span> {t('Знаходь людей поруч і вирушай у подорож.')}
         </p>
+
+        <ul className={styles.activities} aria-label={t('Що можна робити')}>
+          {ACTIVITIES.map((a) => (
+            <li key={a.id} className={styles.activity} style={{ '--tone': `var(--tone-${a.id})` }}>
+              {a.label}
+            </li>
+          ))}
+        </ul>
 
         <div className={styles.actions}>
           <Link to="/register" className={`${styles.button} ${styles.primary}`}>
-            Реєстрація
+            {t('Реєстрація')}
           </Link>
           <Link to="/login" className={`${styles.button} ${styles.secondary}`}>
-            Вхід
+            {t('Вхід')}
           </Link>
         </div>
       </div>
+
+      <h1 className={styles.title}>
+        <span className={styles.titleWord}>Scalaris</span>
+      </h1>
     </div>
   );
 }

@@ -64,7 +64,8 @@ export default function useZonePanel({
     try {
       await api.delete(`/activities/${zone.id}/`);
     } catch {
-      // ignore
+      // сервер не видалив — повертаємо зону на карту
+      setActiveZones((prev) => (prev.some((z) => z.id === zone.id) ? prev : [...prev, zone]));
     } finally {
       setDeleting(false);
     }

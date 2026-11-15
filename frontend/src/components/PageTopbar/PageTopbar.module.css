@@ -1,0 +1,53 @@
+/* ── Верхні острівці сторінок поза картою ─────────────────────────────── */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: var(--edge-top) var(--edge) 10px;
+  /* смуга прозора: прокручений вміст видно між острівцями */
+  pointer-events: none;
+}
+
+.topbar > * {
+  pointer-events: auto;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s var(--ease-standard), var(--press);
+}
+
+@media (hover: hover) {
+  .back:hover {
+    background: var(--card);
+  }
+}
+
+.backArrow {
+  font-size: 1rem;
+  line-height: 1;
+  transition: transform 0.35s var(--ease-out);
+}
+
+.back:hover .backArrow {
+  transform: translateX(-3px);
+}

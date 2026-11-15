@@ -1,6 +1,8 @@
 """
 Тести для api.consumers (WebSocket): NotificationConsumer та ActivityConsumer.
 
+Авторизація — першим повідомленням {"type": "auth", "token": ...}, не в URL.
+
 ВАЖЛИВО: `api/` не є Django-застосунком (немає apps.py, немає запису в
 INSTALLED_APPS — у ньому немає моделей, лише consumers.py/routing.py), тому
 `manage.py test` без аргументів цей файл автоматично НЕ підхопить. Запускайте
@@ -40,6 +42,22 @@ def make_point(lat=50.4501, lng=30.5234):
     return Point(lng, lat, srid=4326)
 
 
+async def open_socket(application, path, token=None):
+    """Підключитися й (якщо є токен) авторизуватися першим повідомленням."""
+    communicator = WebsocketCommunicator(application, path)
+    connected, _ = await communicator.connect()
+    assert connected
+    if token is not None:
+        await communicator.send_json_to({'type': 'auth', 'token': token})
+    return communicator
+
+
+async def assert_closed_with(test, communicator, code):
+    output = await communicator.receive_output()
+    test.assertEqual(output['type'], 'websocket.close')
+    test.assertEqual(output.get('code'), code)
+
+
 @override_settings(CHANNEL_LAYERS=TEST_CHANNEL_LAYERS)
 class NotificationConsumerTests(TransactionTestCase):
     def setUp(self):
@@ -48,28 +66,24 @@ class NotificationConsumerTests(TransactionTestCase):
         self.token = str(AccessToken.for_user(self.alice))
         self.application = URLRouter(websocket_urlpatterns)
 
-    async def test_connect_without_token_is_rejected(self):
-        communicator = WebsocketCommunicator(self.application, '/api/ws/notifications/')
-        connected, _ = await communicator.connect()
-        self.assertFalse(connected)
-        await communicator.disconnect()
+    async def test_message_before_auth_closes_socket(self):
+        communicator = await open_socket(self.application, '/api/ws/notifications/')
+        await communicator.send_json_to({'type': 'get_count'})
+        await assert_closed_with(self, communicator, 4001)
 
-    async def test_connect_with_invalid_token_is_rejected(self):
-        communicator = WebsocketCommunicator(
-            self.application, '/api/ws/notifications/?token=not-a-real-token',
-        )
-        connected, _ = await communicator.connect()
-        self.assertFalse(connected)
-        await communicator.disconnect()
+    async def test_invalid_token_closes_socket(self):
+        communicator = await open_socket(self.application, '/api/ws/notifications/', token='not-a-real-token')
+        await assert_closed_with(self, communicator, 4001)
+
+    async def test_token_in_url_is_ignored(self):
+        communicator = await open_socket(self.application, f'/api/ws/notifications/?token={self.token}')
+        await communicator.send_json_to({'type': 'get_count'})
+        await assert_closed_with(self, communicator, 4001)
 
     async def test_connect_with_valid_token_sends_initial_count(self):
         await sync_to_async(FriendRequest.objects.create)(from_user=self.bob, to_user=self.alice)
 
-        communicator = WebsocketCommunicator(
-            self.application, f'/api/ws/notifications/?token={self.token}',
-        )
-        connected, _ = await communicator.connect()
-        self.assertTrue(connected)
+        communicator = await open_socket(self.application, f'/api/ws/notifications/', token=self.token)
 
         message = await communicator.receive_json_from()
         self.assertEqual(message['type'], 'notification_count')
@@ -78,10 +92,7 @@ class NotificationConsumerTests(TransactionTestCase):
         await communicator.disconnect()
 
     async def test_get_count_message_returns_current_count(self):
-        communicator = WebsocketCommunicator(
-            self.application, f'/api/ws/notifications/?token={self.token}',
-        )
-        await communicator.connect()
+        communicator = await open_socket(self.application, f'/api/ws/notifications/', token=self.token)
         await communicator.receive_json_from()  # initial count on connect
 
         await sync_to_async(FriendRequest.objects.create)(from_user=self.bob, to_user=self.alice)
@@ -94,10 +105,7 @@ class NotificationConsumerTests(TransactionTestCase):
         await communicator.disconnect()
 
     async def test_notify_user_pushes_update_to_connected_socket(self):
-        communicator = WebsocketCommunicator(
-            self.application, f'/api/ws/notifications/?token={self.token}',
-        )
-        await communicator.connect()
+        communicator = await open_socket(self.application, f'/api/ws/notifications/', token=self.token)
         await communicator.receive_json_from()  # initial count
 
         await sync_to_async(notify_user)(self.alice.pk, 5)
@@ -116,26 +124,25 @@ class ActivityConsumerTests(TransactionTestCase):
         self.token = str(AccessToken.for_user(self.alice))
         self.activity = Activity.objects.create(
             creator=self.alice, title='Run', point=make_point(),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.ACTIVE,
         )
         Invitation.objects.create(from_user=self.alice, to_user=self.bob, activity=self.activity)
         self.application = URLRouter(websocket_urlpatterns)
 
-    async def test_connect_without_token_is_rejected(self):
-        communicator = WebsocketCommunicator(
-            self.application, f'/api/ws/activity/{self.activity.pk}/',
-        )
-        connected, _ = await communicator.connect()
-        self.assertFalse(connected)
-        await communicator.disconnect()
+    async def test_message_before_auth_closes_socket(self):
+        communicator = await open_socket(self.application, f'/api/ws/activity/{self.activity.pk}/')
+        await communicator.send_json_to({'type': 'get_state'})
+        await assert_closed_with(self, communicator, 4001)
+
+    async def test_outsider_is_rejected(self):
+        carol = await sync_to_async(User.objects.create_user)(username='carol', email='c@example.com', password='pw')
+        token = str(AccessToken.for_user(carol))
+        communicator = await open_socket(self.application, f'/api/ws/activity/{self.activity.pk}/', token=token)
+        await assert_closed_with(self, communicator, 4003)
 
     async def test_connect_sends_current_activity_state(self):
-        communicator = WebsocketCommunicator(
-            self.application, f'/api/ws/activity/{self.activity.pk}/?token={self.token}',
-        )
-        connected, _ = await communicator.connect()
-        self.assertTrue(connected)
+        communicator = await open_socket(self.application, f'/api/ws/activity/{self.activity.pk}/', token=self.token)
 
         message = await communicator.receive_json_from()
         self.assertEqual(message['type'], 'activity_state')
@@ -146,11 +153,7 @@ class ActivityConsumerTests(TransactionTestCase):
         await communicator.disconnect()
 
     async def test_connect_to_nonexistent_activity_reports_unknown_state(self):
-        communicator = WebsocketCommunicator(
-            self.application, f'/api/ws/activity/999999/?token={self.token}',
-        )
-        connected, _ = await communicator.connect()
-        self.assertTrue(connected)
+        communicator = await open_socket(self.application, f'/api/ws/activity/999999/', token=self.token)
 
         message = await communicator.receive_json_from()
         self.assertEqual(message['live_status'], 'unknown')
@@ -159,13 +162,10 @@ class ActivityConsumerTests(TransactionTestCase):
         await communicator.disconnect()
 
     async def test_participant_update_is_broadcast_to_connected_clients(self):
-        communicator = WebsocketCommunicator(
-            self.application, f'/api/ws/activity/{self.activity.pk}/?token={self.token}',
-        )
-        await communicator.connect()
+        communicator = await open_socket(self.application, f'/api/ws/activity/{self.activity.pk}/', token=self.token)
         await communicator.receive_json_from()  # initial activity_state
 
-        participant = {'id': self.bob.pk, 'username': 'bob', 'status': 'accepted'}
+        participant = {'id': self.bob.pk, 'username': 'bob', 'status': 'accepted', 'avatar': None}
         await sync_to_async(notify_activity_participants)(self.activity.pk, participant, 'active')
 
         message = await communicator.receive_json_from()
@@ -176,24 +176,19 @@ class ActivityConsumerTests(TransactionTestCase):
         await communicator.disconnect()
 
     async def test_activity_cancelled_is_broadcast_to_connected_clients(self):
-        communicator = WebsocketCommunicator(
-            self.application, f'/api/ws/activity/{self.activity.pk}/?token={self.token}',
-        )
-        await communicator.connect()
+        communicator = await open_socket(self.application, f'/api/ws/activity/{self.activity.pk}/', token=self.token)
         await communicator.receive_json_from()  # initial activity_state
 
         await sync_to_async(notify_activity_cancelled)(self.activity.pk)
 
         message = await communicator.receive_json_from()
         self.assertEqual(message['type'], 'activity_cancelled')
+        self.assertEqual(message['reason'], 'cancelled')
 
         await communicator.disconnect()
 
     async def test_get_state_message_returns_current_state(self):
-        communicator = WebsocketCommunicator(
-            self.application, f'/api/ws/activity/{self.activity.pk}/?token={self.token}',
-        )
-        await communicator.connect()
+        communicator = await open_socket(self.application, f'/api/ws/activity/{self.activity.pk}/', token=self.token)
         await communicator.receive_json_from()  # initial activity_state
 
         await communicator.send_json_to({'type': 'get_state'})

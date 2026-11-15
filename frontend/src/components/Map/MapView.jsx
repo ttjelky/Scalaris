@@ -4,13 +4,13 @@ import 'leaflet/dist/leaflet.css';
 
 import styles from './MapView.module.css';
 import { ownIcon } from './icons';
-import { TILE_ATTRIBUTION, TILE_MAX_ZOOM, TILE_URL } from './tiles';
 import { RecenterOnMove, ZoomWatcher } from './MapControls';
 import ZonesLayer from './ZonesLayer';
 import GatheringLayer from './GatheringLayer';
 import CheckpointLayer from './CheckpointLayer';
 import ClusterLayer from './ClusterLayer';
 import ProfileMiniCard from './ProfileMiniCard';
+import { TILE_ATTRIBUTION, TILE_MAX_ZOOM, TILE_URL } from './tiles';
 
 const INITIAL_ZOOM = 14;
 // Below this zoom level, dots are packed close together and a nickname
@@ -60,7 +60,6 @@ const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, 
           url={TILE_URL}
           attribution={TILE_ATTRIBUTION}
           maxZoom={TILE_MAX_ZOOM}
-          className={styles.tiles}
         />
         <ZoomWatcher onZoomChange={setZoom} />
         <Marker position={position} icon={ownIcon} />

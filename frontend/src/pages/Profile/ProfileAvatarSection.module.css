@@ -1,85 +1,88 @@
+/* ── Шапка профілю: аватар у пастельному кільці, ім'я, «Редагувати» ──── */
+
 .avatarBlock {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 20px 0 28px;
+  gap: 12px;
+  padding: clamp(8px, 4vh, 32px) 0 18px;
   text-align: center;
+  animation: rise-in 0.45s var(--ease-out) both;
 }
 
+/* кільце з пастелей бренду, між ним і фото — смужка фону */
 .avatarWrap {
   position: relative;
-  width: 104px;
-  height: 104px;
+  width: 120px;
+  height: 120px;
+  padding: 5px;
   border-radius: 50%;
-  overflow: hidden;
+  background: conic-gradient(from 200deg, var(--accent), #9fe3f7, #b9b2ea, #fbc9a0, var(--accent));
+}
+
+.avatarImg,
+.avatarFallback {
+  width: 100%;
+  height: 100%;
+  border: 4px solid var(--bg);
+  border-radius: 50%;
 }
 
 .avatarImg {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid var(--color-line, #e5e5e5);
   display: block;
+  object-fit: cover;
 }
 
 .avatarFallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: var(--color-ink, #0b0b0c);
-  color: var(--color-bg, #ffffff);
-  font-family: var(--font-display, inherit);
-  font-size: 2.2rem;
-  font-weight: 800;
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 2.5rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
 }
 
+/* «Змінити фото» — темна вуаль поверх аватара в режимі редагування */
 .avatarEditLabel {
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  padding: 10px;
   border-radius: 50%;
-  background: rgba(11, 11, 12, 0.6);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
+  background: color-mix(in srgb, #121212 55%, transparent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
   text-align: center;
-  padding: 8px;
   cursor: pointer;
 }
 
 .username {
-  margin: 0;
-  font-family: var(--font-display, inherit);
-  font-weight: 800;
-  font-stretch: condensed;
-  text-transform: uppercase;
-  font-size: clamp(22px, 6vw, 28px);
-  letter-spacing: -0.01em;
+  max-width: 100%;
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.75rem, 7vw, 2.125rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.ownActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 
 .editButton {
-  border: 1px solid var(--color-line, #e5e5e5);
-  border-radius: var(--radius-pill, 999px);
-  padding: 9px 22px;
-  background: var(--color-bg, #ffffff);
-  color: var(--color-ink, #0b0b0c);
-  font-weight: 700;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background 0.2s var(--ease-track, ease), transform 0.12s var(--ease-track, ease);
+  composes: ghost from '../../styles/controls.module.css';
+  min-height: 38px;
+  padding: 0 18px;
+  font-size: 0.875rem;
 }
 
-.editButton:hover {
-  background: var(--color-line, #f0f0f0);
-}
-
-.editButton:active {
-  transform: scale(0.97);
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(12px); }
 }

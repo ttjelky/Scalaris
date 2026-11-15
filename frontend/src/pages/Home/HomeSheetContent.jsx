@@ -3,6 +3,7 @@ import OngoingActivityPanel from '../../components/OngoingActivityPanel/OngoingA
 import ZonePanel from '../../components/ZonePanel/ZonePanel';
 import NearbyUsersList from '../../components/NearbyUsersList/NearbyUsersList';
 import sheetStyles from '../../components/BottomSheet/BottomSheet.module.css';
+import { t } from '../../i18n';
 
 const ActivityForm = lazy(() => import('../../components/ActivityForm/ActivityForm'));
 const CrossActivityForm = lazy(() => import('../../components/CrossActivityForm/CrossActivityForm'));
@@ -21,11 +22,14 @@ export default function HomeSheetContent({
   onCancelCreate,
   onActivityCreated,
   ongoingActivity,
+  setOngoingActivity,
   ongoingElapsed,
   isCreator,
   leaving,
   onLeaveActivity,
   onDeleteActivity,
+  incomingMessages,
+  currentUser,
   selectedZone,
   isZoneCreator,
   deletingZone,
@@ -37,7 +41,7 @@ export default function HomeSheetContent({
 }) {
   if (activeActivity) {
     return (
-      <Suspense fallback={<div className={sheetStyles.formLoading}>Завантаження форми…</div>}>
+      <Suspense fallback={<div className={sheetStyles.formLoading}>{t('Завантаження форми…')}</div>}>
         {activeActivity.id === 'cross' ? (
           <CrossActivityForm
             initialPosition={position}
@@ -75,11 +79,15 @@ export default function HomeSheetContent({
     return (
       <OngoingActivityPanel
         ongoingActivity={ongoingActivity}
+        setOngoingActivity={setOngoingActivity}
         ongoingElapsed={ongoingElapsed}
         isCreator={isCreator}
         leaving={leaving}
         onLeave={onLeaveActivity}
         onDelete={onDeleteActivity}
+        incomingMessages={incomingMessages}
+        currentUser={currentUser}
+        nearbyUsers={nearbyUsers}
       />
     );
   }

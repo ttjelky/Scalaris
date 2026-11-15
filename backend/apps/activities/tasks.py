@@ -1,20 +1,8 @@
-from celery import shared_task
-from django.utils import timezone
+"""Сумісність зі старим імпортом: раніше тут була Celery-задача, але Celery в
+проєкті ніколи не був підключений. Тепер це звичайна функція — її викликає
+команда `python manage.py expire_activities` (cron) і лінива перевірка в API."""
+from .services import expire_activities
 
-from .models import Activity
 
-
-@shared_task
 def cancel_stale_pending_activities() -> int:
-    """Автоматично скасовує активності, що залишаються в pending більше 2 годин."""
-    threshold = timezone.now() - timezone.timedelta(hours=2)
-    queryset = Activity.objects.filter(
-        live_status=Activity.LiveStatus.PENDING,
-        started_at__lt=threshold,
-    )
-
-    updated_count = queryset.update(
-        live_status=Activity.LiveStatus.CANCELLED,
-        completed_at=timezone.now(),
-    )
-    return updated_count
+    return expire_activities()

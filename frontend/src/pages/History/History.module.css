@@ -1,0 +1,97 @@
+/* ── Історія активностей — стрічка з кольоровою міткою категорії ─────── */
+
+.screen {
+  composes: screen from '../../styles/listPage.module.css';
+}
+
+.content {
+  composes: content from '../../styles/listPage.module.css';
+}
+
+.title {
+  composes: title from '../../styles/listPage.module.css';
+}
+
+.error {
+  composes: formError from '../../styles/controls.module.css';
+}
+
+.list {
+  composes: list from '../../styles/listPage.module.css';
+  padding: 6px 14px;
+}
+
+.item {
+  display: flex;
+  gap: 14px;
+  padding: 14px 4px;
+}
+
+.item + .item {
+  border-top: 1px solid var(--line-soft);
+}
+
+.tone {
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 40%, transparent);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.date {
+  flex-shrink: 0;
+  color: var(--faint);
+  font-size: 0.8125rem;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.result {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--success);
+}
+
+.cancelled {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  padding: 28px 0;
+}
+
+.more {
+  composes: ghost from '../../styles/controls.module.css';
+  width: 100%;
+  margin-top: 14px;
+}

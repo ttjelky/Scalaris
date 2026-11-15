@@ -1,33 +1,28 @@
 .screen {
+  display: grid;
+  place-items: center;
   min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  overflow-x: hidden;
-  background: var(--color-bg, #ffffff);
-  color: var(--color-ink, #0b0b0c);
-  font-family: var(--font-body, 'Inter', system-ui, -apple-system, sans-serif);
+  padding: 24px;
+  background: var(--bg);
+  color: var(--ink);
 }
 
 .overlayState {
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 24px;
+  gap: 18px;
+  max-width: 36ch;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
   text-align: center;
-  color: var(--color-ink-soft, #6b6b70);
-  font-size: 14px;
+}
+
+.overlayState p {
+  margin: 0;
 }
 
 .backLink {
-  border: 1px solid var(--color-line, #e5e5e5);
-  border-radius: var(--radius-pill, 999px);
-  padding: 10px 18px;
-  background: var(--color-bg, #ffffff);
-  color: var(--color-ink, #0b0b0c);
-  font-weight: 700;
-  font-size: 13px;
-  cursor: pointer;
+  composes: primary from '../../styles/controls.module.css';
 }

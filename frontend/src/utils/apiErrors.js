@@ -1,22 +1,23 @@
-const TRANSLATIONS = [
-  [/no active account/i, 'Неправильний email/юзернейм або пароль.'],
-  [/already exists/i, 'Такий email вже зареєстровано.'],
-  [/too short/i, 'Пароль закороткий — потрібно щонайменше 8 символів.'],
-  [/too common/i, 'Цей пароль занадто простий і легко підбирається. Обери інший.'],
-  [/entirely numeric/i, 'Пароль не може складатися лише з цифр.'],
-  [/too similar to the/i, 'Пароль занадто схожий на твій юзернейм чи email.'],
-  [/invalid or expired reset token/i, 'Посилання для відновлення паролю недійсне або вже було використане. Запроси нове.'],
-  [/user not found/i, 'Посилання для відновлення паролю недійсне. Запроси нове.'],
-  [/don.?t match/i, 'Паролі не збігаються.'],
-  [/this field may not be blank/i, 'Це поле обов’язкове.'],
-  [/this field is required/i, 'Це поле обов’язкове.'],
-  [/enter a valid email/i, 'Введи коректну email-адресу.'],
+
+import { t } from '../i18n';const TRANSLATIONS = [
+  [/no active account/i, t('Неправильний email/юзернейм або пароль.')],
+  [/already exists/i, t('Такий email вже зареєстровано.')],
+  [/too short/i, t('Пароль закороткий — потрібно щонайменше 8 символів.')],
+  [/too common/i, t('Цей пароль занадто простий і легко підбирається. Обери інший.')],
+  [/entirely numeric/i, t('Пароль не може складатися лише з цифр.')],
+  [/too similar to the/i, t('Пароль занадто схожий на твій юзернейм чи email.')],
+  [/invalid or expired reset token/i, t('Посилання для відновлення паролю недійсне або вже було використане. Запроси нове.')],
+  [/user not found/i, t('Посилання для відновлення паролю недійсне. Запроси нове.')],
+  [/don.?t match/i, t('Паролі не збігаються.')],
+  [/this field may not be blank/i, t('Це поле обов’язкове.')],
+  [/this field is required/i, t('Це поле обов’язкове.')],
+  [/enter a valid email/i, t('Введи коректну email-адресу.')],
   [
     /^no_linked_account$/,
-    'До цього Discord-акаунту не прив’язано жодного акаунту Scalaris. Увійди електронною поштою й паролем — або зареєструйся.',
+    t('До цього Discord-акаунту не прив’язано жодного акаунту Scalaris. Увійди електронною поштою й паролем — або зареєструйся.'),
   ],
-  [/invalid_grant/i, 'Код авторизації Discord уже використано або прострочений. Спробуй увійти ще раз.'],
-  [/invalid redirect_uri/i, 'Невідповідний redirect URI. Перевір налаштування Discord OAuth.'],
+  [/invalid_grant/i, t('Код авторизації Discord уже використано або прострочений. Спробуй увійти ще раз.')],
+  [/invalid redirect_uri/i, t('Невідповідний redirect URI. Перевір налаштування Discord OAuth.')],
 ];
 
 const KEY_ALIASES = {
@@ -36,9 +37,9 @@ export function remapKey(key) {
 }
 
 const NETWORK_MESSAGE =
-  'Не вдалося з’єднатися з сервером. Перевір інтернет-з’єднання та спробуй ще раз.';
-const THROTTLE_MESSAGE = 'Забагато спроб. Зачекай трохи і спробуй ще раз.';
-const SERVER_MESSAGE = 'Сервер тимчасово недоступний. Спробуй, будь ласка, трохи пізніше.';
+  t('Не вдалося з’єднатися з сервером. Перевір інтернет-з’єднання та спробуй ще раз.');
+const THROTTLE_MESSAGE = t('Забагато спроб. Зачекай трохи і спробуй ще раз.');
+const SERVER_MESSAGE = t('Сервер тимчасово недоступний. Спробуй, будь ласка, трохи пізніше.');
 
 /**
  * Розбирає axios-помилку від DRF-ендпоінта на:
@@ -49,7 +50,7 @@ const SERVER_MESSAGE = 'Сервер тимчасово недоступний. 
  * @param {object} [opts]
  * @param {string} [opts.fallback] - текст, якщо повідомлення бекенду не вдалось розпізнати/перекласти
  */
-export function parseApiError(err, { fallback = 'Щось пішло не так. Спробуй ще раз.' } = {}) {
+export function parseApiError(err, { fallback = t('Щось пішло не так. Спробуй ще раз.') } = {}) {
   if (!err.response) {
     return { fieldErrors: {}, generalError: NETWORK_MESSAGE };
   }

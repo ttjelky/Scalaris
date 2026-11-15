@@ -10,6 +10,7 @@ import styles from './Profile.module.css';
 import ProfileLoadingScreen from './ProfileLoadingScreen';
 import ProfileErrorScreen from './ProfileErrorScreen';
 import ProfileTopbar from './ProfileTopbar';
+import ProfileStats from './ProfileStats';
 import ProfileAvatarSection from './ProfileAvatarSection';
 import ProfileEditForm from './ProfileEditForm';
 import ProfileBioText from './ProfileBioText';
@@ -19,6 +20,7 @@ import LogoutSection from './LogoutSection';
 import BlockAction from './BlockAction';
 import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 
+import { t } from '../../i18n';
 export default function Profile() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -77,7 +79,7 @@ export default function Profile() {
         setAvatarError(false);
       })
       .catch(() => {
-        if (!cancelled) setError('Не вдалося завантажити профіль.');
+        if (!cancelled) setError(t('Не вдалося завантажити профіль.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -114,7 +116,7 @@ export default function Profile() {
       setAvatarFile(null);
       setAvatarPreview(null);
     } catch {
-      setSaveError('Не вдалося зберегти зміни. Спробуй ще раз.');
+      setSaveError(t('Не вдалося зберегти зміни. Спробуй ще раз.'));
     } finally {
       setSaving(false);
     }
@@ -132,7 +134,7 @@ export default function Profile() {
   const connectDiscord = () => {
     const clientId = import.meta.env.VITE_DISCORD_CLIENT_ID;
     if (!clientId) {
-      setSocialError('Discord ще не налаштований (немає VITE_DISCORD_CLIENT_ID).');
+      setSocialError(t('Discord ще не налаштований (немає VITE_DISCORD_CLIENT_ID).'));
       return;
     }
     const redirectUri = `${window.location.origin}/oauth/discord/callback`;
@@ -147,7 +149,7 @@ export default function Profile() {
       await api.delete('/users/oauth/discord/unlink/');
       updateUser({ discord_username: '' });
     } catch {
-      setSocialError('Не вдалося відʼєднати Discord. Спробуй ще раз.');
+      setSocialError(t('Не вдалося відʼєднати Discord. Спробуй ще раз.'));
     } finally {
       setDiscordUnlinking(false);
     }
@@ -178,7 +180,7 @@ export default function Profile() {
   if (error || !profile) {
     return (
       <ProfileErrorScreen
-        message={error || 'Користувача не знайдено.'}
+        message={error || t('Користувача не знайдено.')}
         onBack={() => navigate(-1)}
       />
     );
@@ -189,7 +191,13 @@ export default function Profile() {
 
   return (
     <div className={styles.screen}>
-      <ProfileTopbar onBack={() => navigate(-1)} />
+      <div className="blobs" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+
+      <ProfileTopbar />
 
       <div className={styles.content}>
         <ProfileAvatarSection
@@ -226,6 +234,8 @@ export default function Profile() {
           />
         )}
 
+        {!editing && <ProfileStats userId={profile.id} />}
+
         {isOwnProfile && !editing && (
           <SocialLinksSection
             discordUsername={profile.discord_username}
@@ -252,6 +262,8 @@ export default function Profile() {
 
         {!isOwnProfile && (
           <BlockAction
+            userId={Number(id)}
+            username={profile.username}
             blocked={blocked}
             togglingBlock={togglingBlock}
             onClick={() => (blocked ? onToggleBlock() : setConfirmingBlock(true))}
@@ -261,10 +273,10 @@ export default function Profile() {
 
       {confirmingLogout && createPortal(
         <ConfirmDialog
-          title="Вийти з акаунту?"
-          text="Доведеться увійти знову, щоб продовжити користуватись застосунком."
-          confirmLabel="Так, вийти"
-          loadingLabel="Виходимо…"
+          title={t('Вийти з акаунту?')}
+          text={t('Доведеться увійти знову, щоб продовжити користуватись застосунком.')}
+          confirmLabel={t('Так, вийти')}
+          loadingLabel={t('Виходимо…')}
           loading={loggingOut}
           onConfirm={onConfirmLogout}
           onCancel={() => setConfirmingLogout(false)}
@@ -274,10 +286,10 @@ export default function Profile() {
 
       {confirmingBlock && createPortal(
         <ConfirmDialog
-          title={`Заблокувати ${profile.username}?`}
-          text="Ви перестанете бачити одне одного на карті. Скасувати блокування можна будь-коли."
-          confirmLabel="Так, заблокувати"
-          loadingLabel="Блокуємо…"
+          title={t('Заблокувати {name}?', { name: profile.username })}
+          text={t('Ви перестанете бачити одне одного на карті. Скасувати блокування можна будь-коли.')}
+          confirmLabel={t('Так, заблокувати')}
+          loadingLabel={t('Блокуємо…')}
           loading={togglingBlock}
           onConfirm={onToggleBlock}
           onCancel={() => setConfirmingBlock(false)}

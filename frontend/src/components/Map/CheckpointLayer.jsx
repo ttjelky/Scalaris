@@ -4,8 +4,11 @@ import { makeCheckpointIcon } from './icons';
 import useOsrmRoute from './useOsrmRoute';
 import './CheckpointLayer.module.css';
 
+// Колір маршруту — від --ink через CSS (.map-route), щоб у темній темі лінія
+// ставала світлою
 const ROUTE_PATH_OPTIONS = {
-  color: '#0b0b0c',
+  color: '#121212',
+  className: 'map-route',
   weight: 4,
   opacity: 0.8,
   lineCap: 'round',

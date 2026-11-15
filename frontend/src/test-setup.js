@@ -1,5 +1,10 @@
 import '@testing-library/jest-dom'
 
+// тести перевіряють українські тексти — фіксуємо мову незалежно від jsdom (en-US)
+localStorage.setItem('scalaris:lang', 'uk')
+// онбординг першого запуску в тестах не потрібен
+localStorage.setItem('scalaris:onboarded', '1')
+
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (query) => ({
@@ -47,12 +52,12 @@ Object.defineProperty(window, 'ResizeObserver', {
 })
 
 const originalError = console.error
-beforeAll(() => {
+globalThis.beforeAll(() => {
   console.error = (...args) => {
     if (typeof args[0] === 'string' && args[0].includes('Warning:')) return
     originalError(...args)
   }
 })
-afterAll(() => {
+globalThis.afterAll(() => {
   console.error = originalError
 })

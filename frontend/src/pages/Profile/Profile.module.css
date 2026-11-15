@@ -1,16 +1,23 @@
+/* ── Профіль: сірий фон із плямами, по центру — аватар, ім'я, про себе;
+   нижче — білі картки-розділи (соцмережі, друзі) і кнопки дій ─────────── */
+
 .screen {
-  min-height: 100dvh;
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
-  background: var(--color-bg, #ffffff);
-  color: var(--color-ink, #0b0b0c);
-  font-family: var(--font-body, 'Inter', system-ui, -apple-system, sans-serif);
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--ink);
 }
 
 .content {
   flex: 1;
-  padding: 12px 24px 40px;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 0 var(--edge) calc(var(--edge-bottom) + 32px);
 }

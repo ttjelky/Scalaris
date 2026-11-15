@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import useNotifications from '../../hooks/useNotifications';
+import { setMotion, setTheme, usePreferences } from '../../lib/preferences';
+import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
+import { t } from '../../i18n';
 import styles from './Navbar.module.css';
 
 const ICONS = {
@@ -29,6 +33,28 @@ const ICONS = {
       <path d="M10 15.5C10.4 16.2 11.1 16.7 12 16.7C12.9 16.7 13.6 16.2 14 15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   ),
+  moon: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+    </svg>
+  ),
+  motion: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M3 12h3l2.5-6 4 12 3-9 1.5 3H21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  history: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12 8v4l3 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  ),
+  gear: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  ),
   lock: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
       <rect x="6" y="11" width="12" height="9" rx="2" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
@@ -42,6 +68,8 @@ const ITEMS = [
   { key: 'home', to: '/home', label: 'Головна', icon: 'home' },
   { key: 'profile', to: '/profile', label: 'Профіль', icon: 'user' },
   { key: 'notifications', to: '/notifications', label: 'Сповіщення', icon: 'bell' },
+  { key: 'history', to: '/history', label: 'Історія', icon: 'history' },
+  { key: 'settings', to: '/settings', label: 'Налаштування', icon: 'gear' },
   { key: 'blocked', to: '/blocked-users', label: 'Заблоковані користувачі', icon: 'lock' },
 ];
 
@@ -54,6 +82,9 @@ export default function Navbar({ onMenuToggle }) {
   const navigate = useNavigate();
   const { logout, isAuthenticated, loading } = useAuth();
   const { notifCount } = useNotifications(isAuthenticated && !loading);
+  const { resolvedTheme, motion } = usePreferences();
+  const isDark = resolvedTheme === 'dark';
+  const isReducedMotion = motion === 'reduced';
 
   const close = () => setOpen(false);
 
@@ -100,7 +131,7 @@ export default function Navbar({ onMenuToggle }) {
       <button
         type="button"
         className={`${styles.burger} ${open ? styles.burgerOpen : ''}`}
-        aria-label={open ? 'Закрити меню' : 'Відкрити меню'}
+        aria-label={open ? t('Закрити меню') : t('Відкрити меню')}
         aria-expanded={open}
         onClick={() => {
           const next = !open;
@@ -122,7 +153,7 @@ export default function Navbar({ onMenuToggle }) {
             const content = (
               <>
                 <span className={styles.itemIcon}>{ICONS[item.icon]}</span>
-                <span className={styles.itemLabel}>{item.label}</span>
+                <span className={styles.itemLabel}>{t(item.label)}</span>
                 {showBadge && <span className={styles.notifBadge}>{notifCount}</span>}
               </>
             );
@@ -139,29 +170,55 @@ export default function Navbar({ onMenuToggle }) {
           <li className={styles.divider} aria-hidden="true" />
 
           <li className={styles.item} style={{ transitionDelay: open ? `${ITEMS.length * 40}ms` : '0ms' }}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isDark}
+              className={styles.itemLink}
+              onClick={() => setTheme(isDark ? 'light' : 'dark')}
+            >
+              <span className={styles.itemIcon}>{ICONS.moon}</span>
+              <span className={styles.itemLabel}>{t('Темна тема')}</span>
+              <span className={styles.switch} aria-hidden="true" />
+            </button>
+          </li>
+
+          <li className={styles.item} style={{ transitionDelay: open ? `${(ITEMS.length + 1) * 40}ms` : '0ms' }}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isReducedMotion}
+              className={styles.itemLink}
+              onClick={() => setMotion(isReducedMotion ? 'system' : 'reduced')}
+            >
+              <span className={styles.itemIcon}>{ICONS.motion}</span>
+              <span className={styles.itemLabel}>{t('Менше анімації')}</span>
+              <span className={styles.switch} aria-hidden="true" />
+            </button>
+          </li>
+
+          <li className={styles.divider} aria-hidden="true" />
+
+          <li className={styles.item} style={{ transitionDelay: open ? `${(ITEMS.length + 2) * 30}ms` : '0ms' }}>
             <button type="button" className={`${styles.itemLink} ${styles.itemLogout}`} onClick={onLogoutClick}>
               <span className={styles.itemIcon}>{ICONS.logout}</span>
-              <span className={styles.itemLabel}>Вийти</span>
+              <span className={styles.itemLabel}>{t('Вийти')}</span>
             </button>
           </li>
         </ul>
       </nav>
 
-      {confirmingLogout && (
-        <div className={styles.modalOverlay} role="dialog" aria-modal="true">
-          <div className={styles.modal}>
-            <h2 className={styles.modalTitle}>Вийти з акаунту?</h2>
-            <p className={styles.modalText}>Доведеться увійти знову, щоб продовжити користуватись застосунком.</p>
-            <div className={styles.modalActions}>
-              <button className={styles.modalCancel} onClick={() => setConfirmingLogout(false)} type="button" disabled={loggingOut}>
-                Скасувати
-              </button>
-              <button className={styles.modalConfirm} onClick={onConfirmLogout} type="button" disabled={loggingOut}>
-                {loggingOut ? 'Виходимо…' : 'Так, вийти'}
-              </button>
-            </div>
-          </div>
-        </div>
+      {confirmingLogout && createPortal(
+        <ConfirmDialog
+          title={t('Вийти з акаунту?')}
+          text={t('Доведеться увійти знову, щоб продовжити користуватись застосунком.')}
+          confirmLabel={t('Так, вийти')}
+          loadingLabel={t('Виходимо…')}
+          loading={loggingOut}
+          onConfirm={onConfirmLogout}
+          onCancel={() => setConfirmingLogout(false)}
+        />,
+        document.body,
       )}
     </div>
   );

@@ -59,8 +59,8 @@ describe('ActivityForm', () => {
 
   it('renders the location and participants fields', () => {
     renderForm()
-    expect(screen.getByText('Місце збору *')).toBeInTheDocument()
-    expect(screen.getByText('Учасники (1–8)')).toBeInTheDocument()
+    expect(screen.getByText('Місце збору')).toBeInTheDocument()
+    expect(screen.getByText('Учасники')).toBeInTheDocument()
   })
 
   it('shows cancel and submit buttons', () => {
@@ -146,7 +146,7 @@ describe('ActivityForm', () => {
     await waitFor(() => expect(props.onCreated).toHaveBeenCalledWith({ id: 1, title: 'Збір' }))
     expect(api.post).toHaveBeenCalledWith('/activities/', expect.objectContaining({
       title: 'Збір',
-      category: 'hangout',
+      category: 'gathering',
       participant_ids: [1],
     }))
   })

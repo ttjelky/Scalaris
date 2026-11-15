@@ -63,31 +63,30 @@ class InvitationRespondSerializer(serializers.ModelSerializer):
             )
         return value
 
+    def validate(self, attrs):
+        invitation = self.instance
+        if invitation.status != Invitation.Status.PENDING:
+            raise serializers.ValidationError('На це запрошення ти вже відповів(ла).')
+        if invitation.activity.live_status not in (Activity.LiveStatus.ACTIVE, Activity.LiveStatus.PENDING):
+            raise serializers.ValidationError('Ця активність уже завершилась або скасована.')
+        return attrs
+
     def update(self, instance, validated_data):
+        from apps.users.notify import notify, refresh_count
+
         status = validated_data.get('status')
         if status == Invitation.Status.ACCEPTED:
             instance.accept()
+            notify(
+                instance.activity.creator,
+                'Учасник приєднався',
+                f'{instance.to_user.username} іде на «{instance.activity.title}»',
+                url='/home',
+            )
         elif status == Invitation.Status.DECLINED:
             instance.decline()
+            refresh_count(instance.activity.creator)
 
-        try:
-            from api.consumers import notify_activity_participants, notify_user
-            from apps.users.models import FriendRequest
-
-            participant = {
-                'id': instance.to_user.id,
-                'username': instance.to_user.username,
-                'status': instance.status,
-            }
-            notify_activity_participants(instance.activity_id, participant, instance.activity.live_status)
-
-            fr_count = FriendRequest.objects.filter(to_user=instance.activity.creator).count()
-            inv_count = Invitation.objects.filter(
-                to_user=instance.activity.creator,
-                status=Invitation.Status.PENDING,
-            ).count()
-            notify_user(instance.activity.creator_id, fr_count + inv_count)
-        except Exception:
-            pass
-
+        instance._notify_participants()
+        refresh_count(instance.to_user)
         return instance

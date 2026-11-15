@@ -43,7 +43,7 @@ describe('useElapsedTime', () => {
   })
 
   it('clears the interval on unmount', () => {
-    const clearSpy = vi.spyOn(global, 'clearInterval')
+    const clearSpy = vi.spyOn(globalThis, 'clearInterval')
     const { unmount } = renderHook(() => useElapsedTime('2026-07-19T11:59:55.000Z'))
     unmount()
     expect(clearSpy).toHaveBeenCalled()

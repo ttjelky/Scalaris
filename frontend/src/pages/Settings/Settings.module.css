@@ -1,0 +1,266 @@
+/* ── Налаштування: сірий фон, заголовок із рискою, білі картки-розділи ── */
+
+.screen {
+  composes: screen from '../../styles/listPage.module.css';
+}
+
+.content {
+  composes: content from '../../styles/listPage.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.title {
+  composes: title from '../../styles/listPage.module.css';
+  margin-bottom: 10px;
+}
+
+.notice,
+.error {
+  position: sticky;
+  top: calc(var(--edge-top) + 54px);
+  z-index: 2;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  font-size: 0.875rem;
+  animation: rise-in 0.3s var(--ease-out) both;
+}
+
+.notice {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 18px 10px;
+  border-radius: var(--r-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+  animation: rise-in 0.45s var(--ease-out) both;
+}
+
+.sectionTitle {
+  composes: fieldLabel from '../../styles/controls.module.css';
+  margin: 0 0 6px;
+}
+
+/* рядок: текст ліворуч, контрол праворуч; між рядками — тонка лінія */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  min-height: 60px;
+  padding: 12px 0;
+}
+
+.row + .row,
+.form + .row,
+.row + .form {
+  border-top: 1px solid var(--line-soft);
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.rowTitle {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.rowHint {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.rowControl {
+  flex-shrink: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  composes: chip from '../../styles/controls.module.css';
+  min-height: 38px;
+}
+
+/* сегментований перемикач — як вкладки в аркуші */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--control);
+}
+
+.segment {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-standard), color 0.2s var(--ease-standard), var(--press);
+}
+
+.segmentActive {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+/* перемикач — чорний, коли увімкнено (той самий, що в меню) */
+.switch {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--control-active);
+  cursor: pointer;
+  transition: background 0.2s var(--ease-standard), var(--press);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.3s var(--ease-pop);
+}
+
+.switch[aria-checked='true'] {
+  background: var(--btn-bg);
+}
+
+.switch[aria-checked='true']::after {
+  background: var(--btn-text);
+  transform: translateX(18px);
+}
+
+.switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.linkRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.linkRow span {
+  color: var(--muted);
+  transition: transform 0.35s var(--ease-out);
+}
+
+.linkRow:hover span {
+  transform: translateX(4px);
+}
+
+/* ---------- Форми акаунта ---------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 0 14px;
+}
+
+.field,
+.dialogField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dialogField {
+  margin-top: 16px;
+}
+
+.label {
+  composes: fieldLabel from '../../styles/controls.module.css';
+}
+
+.input {
+  composes: input from '../../styles/controls.module.css';
+}
+
+.inputError {
+  composes: inputError from '../../styles/controls.module.css';
+}
+
+.fieldError {
+  composes: fieldError from '../../styles/controls.module.css';
+}
+
+.formActions {
+  display: flex;
+  gap: 8px;
+}
+
+.primaryButton {
+  composes: primary from '../../styles/controls.module.css';
+  flex: 1.4;
+}
+
+.ghostButton {
+  composes: ghost from '../../styles/controls.module.css';
+  flex: 1;
+}
+
+.dangerButton {
+  composes: danger from '../../styles/controls.module.css';
+}
+
+.accountActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 0 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.accountActions > * {
+  flex: 1 1 180px;
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+}

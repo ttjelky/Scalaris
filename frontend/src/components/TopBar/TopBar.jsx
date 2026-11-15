@@ -1,58 +1,9 @@
 import { Link } from 'react-router-dom';
-import Navbar from '../Navbar/Navbar';
+import Navbar from '../NavBar/Navbar';
+import { t } from '../../i18n';
 import styles from './TopBar.module.css';
+import { ACTIVITIES } from './activities';
 
-export const ACTIVITIES = [
-  {
-    id: 'gathering',
-    label: 'Збір',
-    icon: (
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path
-          d="M12 21s-7-6.1-7-11.2C5 5.5 8.1 3 12 3s7 2.5 7 6.8C19 14.9 12 21 12 21z"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <circle cx="12" cy="9.5" r="2.3" stroke="currentColor" strokeWidth="2" />
-      </svg>
-    ),
-  },
-  {
-    id: 'cross',
-    label: 'Крос',
-    icon: (
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M4 12h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        <path d="M12 4v16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="4" cy="12" r="2" stroke="currentColor" strokeWidth="2" />
-        <circle cx="12" cy="4" r="2" stroke="currentColor" strokeWidth="2" />
-        <circle cx="20" cy="12" r="2" stroke="currentColor" strokeWidth="2" />
-        <circle cx="12" cy="20" r="2" stroke="currentColor" strokeWidth="2" />
-      </svg>
-    ),
-  },
-  {
-    id: 'zone',
-    label: 'Ігрова зона',
-    icon: (
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-        <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="2" strokeDasharray="3 2" />
-        <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-      </svg>
-    ),
-  },
-  {
-    id: 'quest',
-    label: 'Квест',
-    icon: (
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-      </svg>
-    ),
-  },
-];
 
 export default function TopBar({
   user,
@@ -64,8 +15,6 @@ export default function TopBar({
   friendsOnly,
   activeActivityId,
   canCreateActivity,
-  pillsRef,
-  onPillsScroll,
   onPillClick,
   onHeaderMenuToggle,
   onSidebarMenuToggle,
@@ -91,7 +40,8 @@ export default function TopBar({
             onClick={onRecenter}
             type="button"
             disabled={!position}
-            aria-label="Показати мою геопозицію"
+            aria-label={t('Показати мою геопозицію')}
+            data-tip={t('Де я')}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2" />
@@ -104,17 +54,17 @@ export default function TopBar({
             </svg>
           </button>
           <button
-            className={styles.visibilityButton}
+            className={`${styles.visibilityButton} ${(hasActivity ? hideNonParticipants : !visibleOnMap) ? styles.friendsFilterButtonActive : ''}`}
             onClick={onToggleVisibility}
             type="button"
             disabled={togglingVisibility}
             aria-pressed={hasActivity ? hideNonParticipants : visibleOnMap}
             aria-label={hasActivity
-              ? (hideNonParticipants ? 'Показати всіх на карті' : 'Приховати не-учасників')
-              : (visibleOnMap ? 'Сховати мене з карти' : 'Показати мене на карті')}
-            title={hasActivity
-              ? (hideNonParticipants ? 'Показати всіх' : 'Тільки учасники')
-              : (visibleOnMap ? 'Видимий на карті' : 'Прихований з карти')}
+              ? (hideNonParticipants ? t('Показати всіх на карті') : t('Приховати не-учасників'))
+              : (visibleOnMap ? t('Сховати мене з карти') : t('Показати мене на карті'))}
+            data-tip={hasActivity
+              ? (hideNonParticipants ? t('Показати всіх') : t('Тільки учасники'))
+              : (visibleOnMap ? t('Видимий на карті') : t('Прихований з карти'))}
           >
             {hasActivity ? (
               hideNonParticipants ? (
@@ -148,8 +98,8 @@ export default function TopBar({
             onClick={onToggleFriendsOnly}
             type="button"
             aria-pressed={friendsOnly}
-            aria-label={friendsOnly ? 'Показати всіх на карті' : 'Показати тільки друзів'}
-            title={friendsOnly ? 'Тільки друзі' : 'Всі'}
+            aria-label={friendsOnly ? t('Показати всіх на карті') : t('Показати тільки друзів')}
+            data-tip={friendsOnly ? t('Тільки друзі') : t('Усі на карті')}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -159,36 +109,21 @@ export default function TopBar({
           </button>
         </div>
 
-        <div className={styles.activityPills} ref={pillsRef} onScroll={onPillsScroll}>
+        <div className={styles.activityPills} role="toolbar" aria-label={t('Створити активність')}>
           {ACTIVITIES.map((activity) => (
             <button
               key={activity.id}
               type="button"
               className={`${styles.activityPill} ${activeActivityId === activity.id ? styles.activityPillActive : ''}`}
+              style={{ '--tone': `var(--tone-${activity.id})` }}
+              aria-label={t(activity.label)}
               onClick={() => onPillClick(activity)}
               disabled={!canCreateActivity}
-              title={canCreateActivity ? undefined : 'Спочатку заверши поточний збір'}
+              title={canCreateActivity ? undefined : t('Спочатку заверши поточну активність')}
+              aria-pressed={activeActivityId === activity.id}
             >
               {activity.icon}
-              <span>{activity.label}</span>
-            </button>
-          ))}
-          {/* Duplicate set — creates the illusion of an infinite loop when the
-              row scrolls horizontally on mobile (see handlePillsScroll in
-              Home.jsx). Hidden on wider screens where the row never needs to
-              scroll, so activities don't visibly appear twice on desktop. */}
-          {ACTIVITIES.map((activity) => (
-            <button
-              key={`${activity.id}-dup`}
-              type="button"
-              aria-hidden="true"
-              tabIndex={-1}
-              className={`${styles.activityPill} ${styles.activityPillDuplicate} ${activeActivityId === activity.id ? styles.activityPillActive : ''}`}
-              onClick={() => onPillClick(activity)}
-              disabled={!canCreateActivity}
-            >
-              {activity.icon}
-              <span>{activity.label}</span>
+              <span>{t(activity.label)}</span>
             </button>
           ))}
         </div>
@@ -201,7 +136,7 @@ export default function TopBar({
           onClick={onRecenter}
           type="button"
           disabled={!position}
-          aria-label="Показати мою геопозицію"
+          aria-label={t('Показати мою геопозицію')}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2" />
@@ -209,13 +144,14 @@ export default function TopBar({
           </svg>
         </button>
         <button
-          className={styles.visibilityButton}
+          className={`${styles.visibilityButton} ${!visibleOnMap ? styles.friendsFilterButtonActive : ''}`}
           onClick={onToggleVisibility}
           type="button"
           disabled={togglingVisibility}
           aria-pressed={visibleOnMap}
-          aria-label={visibleOnMap ? 'Сховати мене з карти' : 'Показати мене на карті'}
-          title={visibleOnMap ? 'Видимий на карті' : 'Прихований з карти'}
+          aria-label={visibleOnMap ? t('Сховати мене з карти') : t('Показати мене на карті')}
+          data-tip={visibleOnMap ? t('Видимий на карті') : t('Прихований з карти')}
+          data-tip-side="left"
         >
           {visibleOnMap ? (
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -234,8 +170,9 @@ export default function TopBar({
           onClick={onToggleFriendsOnly}
           type="button"
           aria-pressed={friendsOnly}
-          aria-label={friendsOnly ? 'Показати всіх на карті' : 'Показати тільки друзів'}
-          title={friendsOnly ? 'Тільки друзі' : 'Всі'}
+          aria-label={friendsOnly ? t('Показати всіх на карті') : t('Показати тільки друзів')}
+          data-tip={friendsOnly ? t('Тільки друзі') : t('Усі на карті')}
+          data-tip-side="left"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />

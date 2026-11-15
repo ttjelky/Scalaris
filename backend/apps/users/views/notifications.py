@@ -2,27 +2,24 @@ from rest_framework import permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ..models import FriendRequest
+from ..notify import pending_count, pending_friend_requests, pending_invitations
 from ..serializers import UserPublicSerializer
 
 
 class NotificationsView(APIView):
-    """GET /api/users/me/notifications/ — об'єднаний список сповіщень:
-    вхідні запити у друзі + запрошення на активності (status=pending).
-    Повертає єдиний формат: { id, type, from_user, created_at, activity?, detail? }
-    """
+    """GET /api/users/me/notifications/ — вхідні запити в друзі + запрошення
+    на ще живі активності (без заблокованих). Для запрошень — категорія, місце,
+    відстань від мене й хто ще йде, щоб вирішити, не відкриваючи карту."""
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        from apps.activities.models import Invitation
+        from apps.activities.models import Invitation, Location
+        from apps.activities.services import distance_m
 
+        my_location = Location.objects.filter(user=request.user).first()
         notifications = []
 
-        friend_requests = FriendRequest.objects.filter(
-            to_user=request.user
-        ).select_related('from_user').order_by('-created_at')
-
-        for fr in friend_requests:
+        for fr in pending_friend_requests(request.user).select_related('from_user'):
             notifications.append({
                 'id': f'friend_request_{fr.id}',
                 'type': 'friend_request',
@@ -31,29 +28,38 @@ class NotificationsView(APIView):
                 'activity': None,
             })
 
-        invitations = Invitation.objects.filter(
-            to_user=request.user,
-            status=Invitation.Status.PENDING,
-        ).select_related('from_user', 'activity', 'activity__creator').order_by('-created_at')
-
+        invitations = (
+            pending_invitations(request.user)
+            .select_related('from_user', 'activity', 'activity__creator')
+            .prefetch_related('activity__invitations__to_user')
+        )
         for inv in invitations:
+            activity = inv.activity
+            going = [
+                i.to_user.username for i in activity.invitations.all()
+                if i.status in (Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED)
+                and i.to_user_id != activity.creator_id
+            ]
             notifications.append({
                 'id': f'invitation_{inv.id}',
                 'type': 'activity_invitation',
                 'from_user': UserPublicSerializer(inv.from_user, context={'request': request}).data,
                 'created_at': inv.created_at.isoformat(),
                 'activity': {
-                    'id': inv.activity.id,
-                    'title': inv.activity.title,
-                    'category': inv.activity.category,
-                    'started_at': inv.activity.started_at.isoformat(),
-                    'latitude': inv.activity.point.y,
-                    'longitude': inv.activity.point.x,
+                    'id': activity.id,
+                    'title': activity.title,
+                    'description': activity.description,
+                    'category': activity.category,
+                    'started_at': activity.started_at.isoformat(),
+                    'duration_seconds': activity.duration_seconds,
+                    'latitude': activity.point.y,
+                    'longitude': activity.point.x,
+                    'distance_m': round(distance_m(my_location.point, activity.point)) if my_location else None,
+                    'going': going,
                 },
             })
 
         notifications.sort(key=lambda n: n['created_at'], reverse=True)
-
         return Response(notifications)
 
 
@@ -62,14 +68,4 @@ class NotificationsCountView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        from apps.activities.models import Invitation
-
-        friend_request_count = FriendRequest.objects.filter(to_user=request.user).count()
-        invitation_count = Invitation.objects.filter(
-            to_user=request.user,
-            status=Invitation.Status.PENDING,
-        ).count()
-
-        return Response({
-            'count': friend_request_count + invitation_count,
-        })
+        return Response({'count': pending_count(request.user)})

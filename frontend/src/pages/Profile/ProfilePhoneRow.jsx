@@ -1,6 +1,7 @@
 import { PhoneIcon } from './icons';
 import styles from './ProfilePhoneRow.module.css';
 
+import { t } from '../../i18n';
 export default function ProfilePhoneRow({ phone, isOwnProfile, onAddClick }) {
   return (
     <div className={styles.phoneRow}>
@@ -15,7 +16,7 @@ export default function ProfilePhoneRow({ phone, isOwnProfile, onAddClick }) {
         isOwnProfile && (
           <button className={styles.phoneAddButton} onClick={onAddClick} type="button">
             <PhoneIcon />
-            Додати номер телефону
+            {t('Додати номер телефону')}
           </button>
         )
       )}

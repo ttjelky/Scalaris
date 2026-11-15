@@ -6,6 +6,7 @@ import { redirectToDiscordAuthorize, MissingDiscordClientIdError } from '../../u
 import AuthLayout from './AuthLayout';
 import form from './Form.module.css';
 
+import { t } from '../../i18n';
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -23,8 +24,8 @@ export default function Login() {
     } catch (err) {
       setError(
         err instanceof MissingDiscordClientIdError
-          ? 'Вхід через Discord тимчасово недоступний.'
-          : 'Не вдалося почати вхід через Discord. Спробуй ще раз.'
+          ? t('Вхід через Discord тимчасово недоступний.')
+          : t('Не вдалося почати вхід через Discord. Спробуй ще раз.')
       );
     }
   };
@@ -43,7 +44,7 @@ export default function Login() {
       navigate(from, { replace: true });
     } catch (err) {
       const { generalError } = parseApiError(err, {
-        fallback: 'Неправильний email/юзернейм або пароль. Спробуй ще раз.',
+        fallback: t('Неправильний email/юзернейм або пароль. Спробуй ще раз.'),
       });
       setError(generalError);
     } finally {
@@ -53,15 +54,15 @@ export default function Login() {
 
   return (
     <AuthLayout
-      eyebrow="З поверненням"
-      title="Зашнуровуйся"
-      subtitle="Увійди, щоб продовжити з того самого місця."
+      eyebrow={t('З поверненням')}
+      title={t('Зашнуровуйся')}
+      subtitle={t('Увійди, щоб продовжити з того самого місця.')}
       pending={pending}
       footer={
         <span>
-          Вперше тут?{' '}
+          {t('Вперше тут?')}{' '}
           <Link to="/register" className={form.link}>
-            Створити акаунт
+            {t('Створити акаунт')}
           </Link>
         </span>
       }
@@ -74,7 +75,7 @@ export default function Login() {
         )}
 
         <label className={form.field}>
-          <span className={form.label}>Email або юзернейм</span>
+          <span className={form.label}>{t('Email або юзернейм')}</span>
           <input
             className={form.input}
             type="text"
@@ -89,7 +90,7 @@ export default function Login() {
         </label>
 
         <label className={form.field}>
-          <span className={form.label}>Пароль</span>
+          <span className={form.label}>{t('Пароль')}</span>
           <input
             className={form.input}
             type="password"
@@ -102,23 +103,23 @@ export default function Login() {
           />
         </label>
 
-        <div style={{ textAlign: 'right', marginTop: '-8px' }}>
-          <Link to="/forgot-password" className={form.link} style={{ fontSize: '13px' }}>
-            Забули пароль?
+        <div className={form.forgotRow}>
+          <Link to="/forgot-password" className={form.textLink}>
+            {t('Забули пароль?')}
           </Link>
         </div>
 
         <button className={form.submit} type="submit" disabled={pending}>
-          {pending ? 'Заходимо…' : 'Вхід'}
+          {pending ? t('Заходимо…') : t('Вхід')}
         </button>
 
         <div className={form.divider}>
-          <span>або</span>
+          <span>{t('або')}</span>
         </div>
 
         <button className={form.discordButton} type="button" onClick={onDiscordLogin} disabled={pending}>
           <DiscordMark />
-          Увійти через Discord
+          {t('Увійти через Discord')}
         </button>
       </form>
     </AuthLayout>

@@ -43,7 +43,7 @@ class BlockViewTests(BaseAPITestCase):
         Block.objects.create(blocker=self.alice, blocked=self.bob)
         response = self.client.get('/api/users/blocked/')
         self.assertEqual(response.status_code, 200)
-        usernames = [u['username'] for u in response.data['results']]
+        usernames = [u['username'] for u in response.data]
         self.assertIn('bob', usernames)
 
 

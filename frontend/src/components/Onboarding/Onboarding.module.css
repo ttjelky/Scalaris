@@ -1,0 +1,115 @@
+/* ── Перший запуск: картка поверх карти з трьома кроками ─────────────── */
+
+.overlay {
+  composes: modalOverlay from '../ConfirmDialog/ConfirmDialog.module.css';
+}
+
+.card {
+  composes: modal from '../ConfirmDialog/ConfirmDialog.module.css';
+  max-width: 400px;
+  padding: 28px 24px 20px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 210px;
+  animation: step-in 0.35s var(--ease-out) both;
+}
+
+.dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 30%, transparent);
+  margin: 6px 0 10px 6px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--tone) 55%, var(--card));
+}
+
+.itemTitle {
+  color: var(--on-pastel);
+  font-weight: 600;
+}
+
+.itemText {
+  color: color-mix(in srgb, var(--on-pastel) 70%, transparent);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 18px 0 14px;
+}
+
+.dotIdle,
+.dotActive {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--control-active);
+  transition: width 0.3s var(--ease-spring), background 0.3s var(--ease-standard);
+}
+
+.dotIdle {
+  width: 6px;
+}
+
+.dotActive {
+  width: 20px;
+  background: var(--ink);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.skip {
+  composes: ghost from '../../styles/controls.module.css';
+  flex: 1;
+}
+
+.next {
+  composes: primary from '../../styles/controls.module.css';
+  flex: 1.4;
+}
+
+@keyframes step-in {
+  from { opacity: 0; transform: translateX(14px); }
+}

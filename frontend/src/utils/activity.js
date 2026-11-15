@@ -1,9 +1,11 @@
+import { t } from '../i18n';
+
 export const PARTICIPANT_STATUS = {
-  pending: { label: 'очікування', className: 'statusPending' },
-  accepted: { label: 'прийнято', className: 'statusAccepted' },
-  arrived: { label: 'на місці', className: 'statusArrived' },
-  declined: { label: 'відхилено', className: 'statusDeclined' },
-  left: { label: 'вийшов(ла)', className: 'statusLeft' },
+  pending: { label: t('очікування'), className: 'statusPending' },
+  accepted: { label: t('прийнято'), className: 'statusAccepted' },
+  arrived: { label: t('на місці'), className: 'statusArrived' },
+  declined: { label: t('відхилено'), className: 'statusDeclined' },
+  left: { label: t('вийшов(ла)'), className: 'statusLeft' },
 };
 
 export function formatClock(ms) {
@@ -21,9 +23,9 @@ export function formatDurationLong(ms) {
   const h = Math.floor(totalSeconds / 3600);
   const m = Math.floor((totalSeconds % 3600) / 60);
   const s = totalSeconds % 60;
-  if (h > 0) return `${h} год ${m} хв`;
-  if (m > 0) return `${m} хв ${s} с`;
-  return `${s} с`;
+  if (h > 0) return t('{h} год {m} хв', { h, m });
+  if (m > 0) return t('{m} хв {s} с', { m, s });
+  return t('{s} с', { s });
 }
 
 // Great-circle distance (km) between two [lat, lng] points, used to show
@@ -41,6 +43,17 @@ export function haversineDistanceKm([lat1, lon1], [lat2, lon2]) {
 
 export function formatDistance(km) {
   if (km == null || Number.isNaN(km)) return null;
-  if (km < 1) return `${Math.round(km * 1000)} м`;
-  return `${km.toFixed(km < 10 ? 1 : 0)} км`;
+  if (km < 1) return t('{n} м', { n: Math.round(km * 1000) });
+  return t('{n} км', { n: km.toFixed(km < 10 ? 1 : 0) });
+}
+
+export function formatMeters(m) {
+  if (m == null) return null;
+  return formatDistance(m / 1000);
+}
+
+/** Статус учасника: людський підпис + клас пігулки */
+export function participantStatus(status) {
+  const info = PARTICIPANT_STATUS[status];
+  return info ? { ...info, label: t(info.label) } : { label: status, className: '' };
 }

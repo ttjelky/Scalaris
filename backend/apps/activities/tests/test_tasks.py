@@ -1,4 +1,4 @@
-"""Тести Celery-задачі cancel_stale_pending_activities."""
+"""Тести cancel_stale_pending_activities (колись Celery-задача, тепер звичайна функція)."""
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -8,11 +8,7 @@ from django.utils import timezone
 from ..models import Activity
 from .base import KYIV_LAT, KYIV_LNG, make_point
 
-try:
-    from ..tasks import cancel_stale_pending_activities  # noqa: F401
-except Exception:
-    from unittest.mock import MagicMock
-    cancel_stale_pending_activities = MagicMock()
+from ..tasks import cancel_stale_pending_activities
 
 User = get_user_model()
 
@@ -24,28 +20,21 @@ class CancelStalePendingActivitiesTaskTests(TestCase):
     def test_cancels_only_stale_pending_activities(self):
         stale = Activity.objects.create(
             creator=self.creator, title='Stale', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now() - timedelta(hours=3), category=Activity.Category.SPORT,
+            started_at=timezone.now() - timedelta(hours=3), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.PENDING,
         )
         fresh_pending = Activity.objects.create(
             creator=self.creator, title='Fresh', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now() - timedelta(minutes=30), category=Activity.Category.SPORT,
+            started_at=timezone.now() - timedelta(minutes=30), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.PENDING,
         )
         already_active = Activity.objects.create(
             creator=self.creator, title='Active', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now() - timedelta(hours=3), category=Activity.Category.SPORT,
+            started_at=timezone.now() - timedelta(hours=3), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.ACTIVE,
         )
 
-        threshold = timezone.now() - timedelta(hours=2)
-        updated_count = Activity.objects.filter(
-            live_status=Activity.LiveStatus.PENDING,
-            started_at__lt=threshold,
-        ).update(
-            live_status=Activity.LiveStatus.CANCELLED,
-            completed_at=timezone.now(),
-        )
+        updated_count = cancel_stale_pending_activities()
 
         self.assertEqual(updated_count, 1)
         stale.refresh_from_db()

@@ -2,7 +2,7 @@
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from ..models import Activity, Checkpoint, Invitation, ParticipantCheckpoint
+from ..models import Activity, Checkpoint, Invitation, Location, ParticipantCheckpoint
 from .base import BaseActivityTestCase, KYIV_LAT, KYIV_LNG, make_point
 
 
@@ -11,12 +11,14 @@ class ActivityViewSetTests(BaseActivityTestCase):
         super().setUp()
         self.alice = self.create_user('alice')
         self.bob = self.create_user('bob')
+        # bob щойно був поруч — його можна запросити, хоч він і не друг
+        Location.objects.create(user=self.bob, point=make_point(KYIV_LAT, KYIV_LNG))
         self.login('alice')
 
     def test_create_hangout_invites_participants_and_goes_live_immediately(self):
         response = self.client.post('/api/activities/', {
             'title': 'Hangout', 'latitude': KYIV_LAT, 'longitude': KYIV_LNG,
-            'category': Activity.Category.HANGOUT, 'participant_ids': [self.bob.pk],
+            'category': Activity.Category.GATHERING, 'participant_ids': [self.bob.pk],
         })
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data['live_status'], Activity.LiveStatus.ACTIVE)
@@ -47,18 +49,30 @@ class ActivityViewSetTests(BaseActivityTestCase):
     def test_only_creator_can_update(self):
         activity = Activity.objects.create(
             creator=self.alice, title='Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
         )
+        Invitation.objects.create(from_user=self.alice, to_user=self.bob, activity=activity)
         self.client.credentials()
         self.login('bob')
         response = self.client.patch(f'/api/activities/{activity.pk}/', {'title': 'Hijacked'})
         self.assertEqual(response.status_code, 403)
 
+    def test_outsider_cannot_see_activity(self):
+        activity = Activity.objects.create(
+            creator=self.alice, title='Private run', point=make_point(KYIV_LAT, KYIV_LNG),
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
+        )
+        self.client.credentials()
+        self.login('bob')
+        self.assertEqual(self.client.get(f'/api/activities/{activity.pk}/').status_code, 404)
+        self.assertNotIn('Private run', [a['title'] for a in self.client.get('/api/activities/').data['results']])
+
     def test_only_creator_can_delete(self):
         activity = Activity.objects.create(
             creator=self.alice, title='Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
         )
+        Invitation.objects.create(from_user=self.alice, to_user=self.bob, activity=activity)
         self.client.credentials()
         self.login('bob')
         response = self.client.delete(f'/api/activities/{activity.pk}/')
@@ -67,7 +81,7 @@ class ActivityViewSetTests(BaseActivityTestCase):
     def test_creator_can_delete_own_activity(self):
         activity = Activity.objects.create(
             creator=self.alice, title='Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
         )
         response = self.client.delete(f'/api/activities/{activity.pk}/')
         self.assertEqual(response.status_code, 204)
@@ -81,7 +95,7 @@ class ActivityViewSetTests(BaseActivityTestCase):
     def test_my_active_returns_activity_created_by_user(self):
         Activity.objects.create(
             creator=self.alice, title='Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.ACTIVE,
         )
         response = self.client.get('/api/activities/my-active/')
@@ -91,7 +105,7 @@ class ActivityViewSetTests(BaseActivityTestCase):
     def test_my_active_returns_activity_user_was_invited_to_and_accepted(self):
         activity = Activity.objects.create(
             creator=self.bob, title='Bob run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.ACTIVE,
         )
         invitation = Invitation.objects.create(from_user=self.bob, to_user=self.alice, activity=activity)
@@ -103,7 +117,7 @@ class ActivityViewSetTests(BaseActivityTestCase):
     def test_leave_cancels_active_activity(self):
         activity = Activity.objects.create(
             creator=self.alice, title='Run', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.ACTIVE,
         )
         response = self.client.post(f'/api/activities/{activity.pk}/leave/')
@@ -137,11 +151,40 @@ class ActivityViewSetTests(BaseActivityTestCase):
             started_at=timezone.now(), category=Activity.Category.CROSS, duration_seconds=1800,
         )
         checkpoint = Checkpoint.objects.create(activity=activity, order=1, point=make_point(KYIV_LAT, KYIV_LNG))
+        invitation = Invitation.objects.create(from_user=self.alice, to_user=self.bob, activity=activity)
+        invitation.decline()  # бачить активність, але не бере участі
 
         self.client.credentials()
-        self.login('bob')  # not invited
+        self.login('bob')
         response = self.client.post(f'/api/activities/{activity.pk}/checkpoints/{checkpoint.pk}/pass/')
         self.assertEqual(response.status_code, 403)
+
+    def test_pass_checkpoint_requires_being_there(self):
+        activity = Activity.objects.create(
+            creator=self.alice, title='Cross', point=make_point(KYIV_LAT, KYIV_LNG),
+            started_at=timezone.now(), category=Activity.Category.CROSS, duration_seconds=1800,
+        )
+        far = Checkpoint.objects.create(activity=activity, order=1, point=make_point(KYIV_LAT + 0.05, KYIV_LNG))
+        Invitation.objects.create(from_user=self.alice, to_user=self.bob, activity=activity).accept()
+
+        self.client.credentials()
+        self.login('bob')
+        response = self.client.post(f'/api/activities/{activity.pk}/checkpoints/{far.pk}/pass/')
+        self.assertEqual(response.status_code, 400)
+
+    def test_pass_checkpoint_enforces_order(self):
+        activity = Activity.objects.create(
+            creator=self.alice, title='Cross', point=make_point(KYIV_LAT, KYIV_LNG),
+            started_at=timezone.now(), category=Activity.Category.CROSS, duration_seconds=1800,
+        )
+        Checkpoint.objects.create(activity=activity, order=1, point=make_point(KYIV_LAT + 0.05, KYIV_LNG))
+        second = Checkpoint.objects.create(activity=activity, order=2, point=make_point(KYIV_LAT, KYIV_LNG))
+        Invitation.objects.create(from_user=self.alice, to_user=self.bob, activity=activity).accept()
+
+        self.client.credentials()
+        self.login('bob')
+        response = self.client.post(f'/api/activities/{activity.pk}/checkpoints/{second.pk}/pass/')
+        self.assertEqual(response.status_code, 400)
 
     def test_pass_nonexistent_checkpoint_returns_404(self):
         activity = Activity.objects.create(
@@ -171,12 +214,12 @@ class ActivityViewSetTests(BaseActivityTestCase):
 
     def test_near_me_orders_by_distance(self):
         close = Activity.objects.create(
-            creator=self.bob, title='Close', point=make_point(KYIV_LAT + 0.001, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.WALK,
+            creator=self.alice, title='Close', point=make_point(KYIV_LAT + 0.001, KYIV_LNG),
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
         )
         far = Activity.objects.create(
-            creator=self.bob, title='Far', point=make_point(KYIV_LAT + 0.02, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.WALK,
+            creator=self.alice, title='Far', point=make_point(KYIV_LAT + 0.02, KYIV_LNG),
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
         )
         response = self.client.get('/api/activities/near-me/', {
             'lat': KYIV_LAT, 'lng': KYIV_LNG, 'radius': 10,
@@ -278,7 +321,7 @@ class ActivityViewSetUpdateTests(BaseActivityTestCase):
     def test_update_activity_title(self):
         activity = Activity.objects.create(
             creator=self.alice, title='Old Title', point=make_point(KYIV_LAT, KYIV_LNG),
-            started_at=timezone.now(), category=Activity.Category.SPORT,
+            started_at=timezone.now(), category=Activity.Category.GATHERING,
             live_status=Activity.LiveStatus.ACTIVE,
         )
         response = self.client.patch(f'/api/activities/{activity.pk}/', {'title': 'New Title'})

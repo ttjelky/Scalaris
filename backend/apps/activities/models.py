@@ -24,9 +24,9 @@ class Location(models.Model):
 
 class Activity(models.Model):
     class Category(models.TextChoices):
-        SPORT = 'sport', 'Спорт'
-        WALK = 'walk', 'Прогулянка'
-        HANGOUT = 'hangout', 'Тусовка'
+        # «Збір» — зустрітися в одній точці. Колишні sport/walk/hangout злиті сюди
+        # міграцією 0008: фронт ніколи не розрізняв їх.
+        GATHERING = 'gathering', 'Збір'
         CROSS = 'cross', 'Крос'
         ZONE = 'zone', 'Ігрова зона'
         QUEST = 'quest', 'Квест'
@@ -83,6 +83,42 @@ class Activity(models.Model):
     def __str__(self):
         return f"{self.title} ({self.creator})"
 
+    # Категорії з учасниками, які рухаються (позиція рахується в прогрес)
+    TIMED_CATEGORIES = ('cross', 'quest')
+
+    @property
+    def ends_at(self):
+        """Коли кросу/квесту закінчується час (None — без обмеження)."""
+        if not self.duration_seconds:
+            return None
+        start = self.activated_at or self.started_at
+        return start + timedelta(seconds=self.duration_seconds)
+
+    def is_time_over(self, now=None):
+        ends_at = self.ends_at
+        return bool(ends_at and (now or timezone.now()) >= ends_at)
+
+    def complete(self):
+        """Завершити live-активність (вичерпано час або всі на місці)."""
+        if self.live_status in (self.LiveStatus.ACTIVE, self.LiveStatus.PENDING):
+            self.live_status = self.LiveStatus.COMPLETED
+            self.completed_at = timezone.now()
+            self.save(update_fields=['live_status', 'completed_at'])
+            try:
+                from api.consumers import notify_activity_cancelled
+                notify_activity_cancelled(self.pk, reason='completed')
+            except Exception:
+                pass
+
+    def is_participant(self, user):
+        """Творець або запрошений, який не відхилив і не вийшов."""
+        if self.creator_id == user.pk:
+            return True
+        return self.invitations.filter(
+            to_user=user,
+            status__in=[Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED],
+        ).exists()
+
     def activate_if_needed(self):
         """Викликати після першого accept запрошення."""
         if self.live_status == self.LiveStatus.PENDING:
@@ -115,15 +151,16 @@ class Activity(models.Model):
         тому враховуємо лише запрошених — creator вважається учасником
         завжди і окремо позначається arrived на рівні view/serializer.
         """
-        live_invitations = self.invitations.filter(
+        if self.category != self.Category.GATHERING:
+            # крос і квест завершуються часом, а не прибуттям
+            return
+        live_invitations = self.invitations.exclude(to_user_id=self.creator_id).filter(
             status__in=[Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED]
         )
         if live_invitations.exists() and all(
             inv.status == Invitation.Status.ARRIVED for inv in live_invitations
         ):
-            self.live_status = self.LiveStatus.COMPLETED
-            self.completed_at = timezone.now()
-            self.save(update_fields=['live_status', 'completed_at'])
+            self.complete()
 
 
 class Checkpoint(models.Model):
@@ -242,6 +279,8 @@ class Invitation(models.Model):
         help_text='Коли to_user прийняв/відхилив запрошення'
     )
     arrived_at = models.DateTimeField(null=True, blank=True)
+    # Квест: скільки метрів учасник пройшов, поки активність була live
+    distance_m = models.FloatField(default=0)
 
     class Meta:
         constraints = [
@@ -284,11 +323,38 @@ class Invitation(models.Model):
         """Broadcast participant status change to all WebSocket subscribers."""
         try:
             from api.consumers import notify_activity_participants
-            participant = {
-                'id': self.to_user.id,
-                'username': self.to_user.username,
-                'status': self.status,
-            }
-            notify_activity_participants(self.activity_id, participant, self.activity.live_status)
+            notify_activity_participants(self.activity_id, participant_payload(self), self.activity.live_status)
         except Exception:
             pass
+
+
+def participant_payload(invitation):
+    """Повний опис учасника — однаковий у REST і WebSocket, щоб фронт
+    не втрачав аватар чи прогрес, коли приходить оновлення з сокета."""
+    user = invitation.to_user
+    return {
+        'id': user.pk,
+        'username': user.username,
+        'avatar': user.avatar.url if user.avatar else None,
+        'status': invitation.status,
+        'is_creator': invitation.activity.creator_id == user.pk,
+        'passed_checkpoints': sorted(
+            invitation.passed_checkpoints.values_list('checkpoint_id', flat=True)
+        ),
+        'distance_km': round(invitation.distance_m / 1000, 2),
+    }
+
+
+class ActivityMessage(models.Model):
+    """Повідомлення в чаті учасників активності."""
+    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name='messages')
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='activity_messages')
+    text = models.CharField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        indexes = [models.Index(fields=['activity', 'created_at'])]
+
+    def __str__(self):
+        return f'{self.author}: {self.text[:30]}'

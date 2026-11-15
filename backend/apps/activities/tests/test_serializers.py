@@ -31,6 +31,8 @@ class ActivitySerializerValidationTests(TestCase):
         self.factory = APIRequestFactory()
         self.creator = User.objects.create_user(username='alice', email='a@example.com', password='pw')
         self.invitee = User.objects.create_user(username='bob', email='b@example.com', password='pw')
+        # друзі — тож запрошення пройде незалежно від позиції
+        self.creator.friends.add(self.invitee)
 
     def _context(self):
         request = self.factory.post('/')
@@ -40,7 +42,7 @@ class ActivitySerializerValidationTests(TestCase):
     def test_non_zone_requires_at_least_one_participant(self):
         serializer = ActivitySerializer(data={
             'title': 'Walk', 'latitude': KYIV_LAT, 'longitude': KYIV_LNG,
-            'category': Activity.Category.WALK, 'participant_ids': [],
+            'category': Activity.Category.GATHERING, 'participant_ids': [],
         }, context=self._context())
         self.assertFalse(serializer.is_valid())
         self.assertIn('participant_ids', serializer.errors)
@@ -78,7 +80,7 @@ class ActivitySerializerValidationTests(TestCase):
     def test_hangout_requires_participants(self):
         serializer = ActivitySerializer(data={
             'title': 'Hangout', 'latitude': KYIV_LAT, 'longitude': KYIV_LNG,
-            'category': Activity.Category.HANGOUT, 'participant_ids': [],
+            'category': Activity.Category.GATHERING, 'participant_ids': [],
         }, context=self._context())
         self.assertFalse(serializer.is_valid())
         self.assertIn('participant_ids', serializer.errors)
@@ -86,7 +88,7 @@ class ActivitySerializerValidationTests(TestCase):
     def test_cannot_invite_self(self):
         serializer = ActivitySerializer(data={
             'title': 'Walk', 'latitude': KYIV_LAT, 'longitude': KYIV_LNG,
-            'category': Activity.Category.WALK, 'participant_ids': [self.creator.pk],
+            'category': Activity.Category.GATHERING, 'participant_ids': [self.creator.pk],
         }, context=self._context())
         self.assertFalse(serializer.is_valid())
 
@@ -97,7 +99,7 @@ class ActivitySerializerValidationTests(TestCase):
         ]
         serializer = ActivitySerializer(data={
             'title': 'Hangout', 'latitude': KYIV_LAT, 'longitude': KYIV_LNG,
-            'category': Activity.Category.HANGOUT, 'participant_ids': [u.pk for u in users],
+            'category': Activity.Category.GATHERING, 'participant_ids': [u.pk for u in users],
         }, context=self._context())
         self.assertFalse(serializer.is_valid())
 
@@ -163,7 +165,7 @@ class ActivitySerializerEdgeCaseTests(TestCase):
     def test_latitude_without_longitude_rejected(self):
         serializer = ActivitySerializer(data={
             'title': 'Walk', 'latitude': KYIV_LAT,
-            'category': Activity.Category.WALK, 'participant_ids': [self.bob.pk],
+            'category': Activity.Category.GATHERING, 'participant_ids': [self.bob.pk],
         }, context=self._context())
         self.assertFalse(serializer.is_valid())
         self.assertIn('longitude', serializer.errors)
@@ -171,7 +173,7 @@ class ActivitySerializerEdgeCaseTests(TestCase):
     def test_longitude_without_latitude_rejected(self):
         serializer = ActivitySerializer(data={
             'title': 'Walk', 'longitude': KYIV_LNG,
-            'category': Activity.Category.WALK, 'participant_ids': [self.bob.pk],
+            'category': Activity.Category.GATHERING, 'participant_ids': [self.bob.pk],
         }, context=self._context())
         self.assertFalse(serializer.is_valid())
         self.assertIn('latitude', serializer.errors)
@@ -179,7 +181,7 @@ class ActivitySerializerEdgeCaseTests(TestCase):
     def test_duplicate_participants_rejected(self):
         serializer = ActivitySerializer(data={
             'title': 'Walk', 'latitude': KYIV_LAT, 'longitude': KYIV_LNG,
-            'category': Activity.Category.WALK,
+            'category': Activity.Category.GATHERING,
             'participant_ids': [self.bob.pk, self.bob.pk],
         }, context=self._context())
         self.assertFalse(serializer.is_valid())

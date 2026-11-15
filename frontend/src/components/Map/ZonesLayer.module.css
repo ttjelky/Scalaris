@@ -1,49 +1,50 @@
-/* Zone popup content — shown when clicking an Ігрова зона circle on the
-   map. Not yet wired into ZonesLayer.jsx's JSX (onZoneClick currently just
-   calls back to the app), kept here ready for when that popup is built. */
+/* Вміст спливного вікна ігрової зони. Поки не підключений у ZonesLayer.jsx
+   (клік по зоні відкриває аркуш), лишаємо готовим у стилі застосунку. */
 .zonePopup {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 160px;
+  min-width: 180px;
+  padding: 6px;
 }
 
 .zonePopupTitle {
-  font-family: var(--font-display, inherit);
-  font-weight: 800;
-  font-size: 0.9rem;
-  color: var(--color-accent, #c6ff3d);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
 
 .zonePopupDesc {
-  font-size: 0.78rem;
-  color: #b0b0b4;
   margin: 0;
-  line-height: 1.35;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--muted);
 }
 
 .zonePopupMeta {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 0.72rem;
-  color: #8a8a8e;
-  margin-top: 2px;
+  font-size: 0.75rem;
+  color: var(--faint);
 }
 
 .zonePopupParticipants {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
 }
 
 .zonePopupParticipantsLabel {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #b0b0b4;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .zonePopupParticipantsList {
@@ -53,10 +54,10 @@
 }
 
 .zonePopupParticipant {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--color-accent, #c6ff3d);
-  background: rgba(198, 255, 61, 0.12);
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 500;
 }

@@ -1,37 +1,50 @@
+/* ── Нижній аркуш над картою ────────────────────────────────────────────
+   Згорнутий — плаваюча картка з заголовком і лічильником; розгорнутий —
+   список людей, форма активності, поточний збір або обрана зона.
+
+   УВАГА: OngoingActivityPanel, ZonePanel і NearbyUsersList беруть класи звідси
+   (див. коментар у BottomSheet.jsx): правила на кшталт «.sheetCollapsed .userList»
+   працюють лише тоді, коли обидва класи з одного модуля. */
+
 .sheet {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  z-index: 600;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 28px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.16);
-  padding: 16px 18px max(16px, env(safe-area-inset-bottom));
+  left: var(--edge);
+  right: var(--edge);
+  bottom: var(--edge-bottom);
+  z-index: var(--z-sheet);
   max-height: 80dvh;
   overflow-y: auto;
-  transition: max-height 0.38s cubic-bezier(0.32, 0.72, 0, 1),
-    padding 0.34s cubic-bezier(0.16, 1, 0.3, 1), border-radius 0.34s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.34s cubic-bezier(0.16, 1, 0.3, 1), transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  overscroll-behavior: contain;
+  padding: 14px 20px 20px;
+  border-radius: var(--r-xl);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: var(--glass-border);
+  box-shadow: var(--shadow-xl);
+  scrollbar-width: none;
+  transition: max-height 0.4s var(--ease-spring), padding 0.34s var(--ease-spring),
+    transform 0.4s var(--ease-pop);
 }
 
+.sheet::-webkit-scrollbar {
+  display: none;
+}
+
+.sheetCollapsed,
 .sheetClosing {
   max-height: 108px;
   overflow: hidden;
-  padding: 14px 20px calc(16px + env(safe-area-inset-bottom));
-  border-radius: 26px;
-  transition: max-height 0.28s cubic-bezier(0.4, 0, 1, 1),
-    padding 0.28s cubic-bezier(0.4, 0, 1, 1), border-radius 0.28s cubic-bezier(0.4, 0, 1, 1),
-    box-shadow 0.28s cubic-bezier(0.4, 0, 1, 1);
+  padding: 12px 20px 16px;
+}
+
+/* закриття — швидше й без пружини, щоб аркуш не «підстрибував» на виході */
+.sheetClosing {
+  transition: max-height 0.28s var(--ease-in-out), padding 0.28s var(--ease-in-out);
 }
 
 .sheetDragging {
   transition: none;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   will-change: transform;
 }
 
@@ -40,60 +53,224 @@
   transition: none;
 }
 
-.sheetCollapsed {
-  max-height: 108px;
-  padding: 14px 20px calc(16px + env(safe-area-inset-bottom));
-  border-radius: 26px;
-  overflow: hidden;
+/* ---------- Шапка аркуша (тягнеться пальцем) ---------- */
+.sheetHeader {
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  outline-offset: 6px;
+  border-radius: var(--r-lg);
 }
 
-.sheetCollapsed .heroRow {
+/* риска-ручка: велика зона дотику, мала видима частина. Це кнопка —
+   нею аркуш розгортається з клавіатури */
+.sheetHandle {
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: -10px auto 8px;
+  padding: 10px 24px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--line);
+  background-clip: content-box;
+  box-sizing: content-box;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sheetHandle:active {
+  cursor: grabbing;
+}
+
+.sheetHandle:focus-visible {
+  outline-offset: -6px;
+}
+
+.heroRow {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 64px;
 }
 
+.heroTitleBlock,
+.heroTitleBlockLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.heroTitleBlock {
+  align-items: center;
+  text-align: center;
+}
+
+.heroTitleBlockLeft {
+  align-items: flex-start;
+}
+
+.kicker {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.heroTitle {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: font-size 0.3s var(--ease-spring);
+}
+
+.heroDistance {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Лічильники по краях шапки: велике число + дрібний підпис ---------- */
+.heroBadgeBlock,
+.heroRowParticipants {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.heroBadge,
+.heroParticipantsCircle {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: width 0.3s var(--ease-spring), height 0.3s var(--ease-spring);
+}
+
+/* лайм — «живе» число (скільки поруч, скільки триває) */
+.heroBadge {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+
+/* учасники — тихе сіре коло, щоб не сперечатися з лаймовим годинником */
+.heroParticipantsCircle {
+  background: var(--control);
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.heroBadgeValue {
+  display: inline-block;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  animation: badge-pop 0.45s var(--ease-pop);
+}
+
+.heroBadgeValueClock {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  animation: none;
+}
+
+.heroBadgeLabel,
+.heroRowParticipantsLabel {
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  line-height: 1;
+}
+
+@keyframes badge-pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  65% { transform: scale(1.15); opacity: 1; }
+}
+
+.sheetBackBtn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--control);
+  color: var(--ink);
+  font-size: 1.125rem;
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-standard), var(--press);
+}
+
+@media (hover: hover) {
+  .sheetBackBtn:hover {
+    background: var(--control-active);
+  }
+}
+
+.sheetBackSpacer {
+  width: 44px;
+  flex-shrink: 0;
+}
+
+/* ---------- Згорнутий стан: компактна шапка, решта ховається ---------- */
 .sheetCollapsed .heroTitle {
-  font-size: 22px;
+  font-size: 1.25rem;
 }
 
-.sheetCollapsed .heroBadge {
-  min-width: 48px;
-  height: 48px;
-}
-
-.sheetCollapsed .sheetBackBtn {
-  width: 48px;
-  height: 48px;
-  font-size: 1rem;
-}
-
-.sheetCollapsed .heroBadgeBlock {
-  gap: 2px;
-}
-
-.sheetCollapsed .heroRowParticipants {
-  gap: 2px;
-}
-
-.sheetCollapsed .heroRowParticipantsLabel {
-  font-size: 0.45rem;
-}
-
+.sheetCollapsed .heroBadge,
 .sheetCollapsed .heroParticipantsCircle {
   width: 48px;
   height: 48px;
-  font-size: 1rem;
 }
 
 .sheetCollapsed .heroBadgeValue {
-  font-size: 1.05rem;
+  font-size: 1.125rem;
 }
 
 .sheetCollapsed .heroBadgeValueClock {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 
-.sheetCollapsed .heroBadgeLabel {
-  font-size: 0.5rem;
+.sheetCollapsed .heroParticipantsCircle {
+  font-size: 1rem;
+}
+
+.sheetCollapsed .heroBadgeLabel,
+.sheetCollapsed .heroRowParticipantsLabel {
+  display: none;
+}
+
+.sheetCollapsed .heroDistance {
+  font-size: 0.75rem;
 }
 
 .sheetCollapsed .ongoingParticipantsTitle,
@@ -103,547 +280,401 @@
   display: none;
 }
 
-.sheetHeader {
-  cursor: pointer;
-  touch-action: none;
-  user-select: none;
-}
-
-.sheetHandle {
-  width: 36px;
-  height: 4px;
-  border-radius: var(--radius-pill, 999px);
-  background: var(--color-line, #e5e5e5);
-  background-clip: content-box;
-  margin: -10px auto 6px;
-  padding: 10px 24px;
-  box-sizing: content-box;
-  cursor: grab;
-  touch-action: none;
-}
-
-.sheetCollapsed .sheetHandle {
-  margin-bottom: 8px;
-}
-
-.sheetHandle:active {
-  cursor: grabbing;
-}
-
-.heroRow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.heroRowParticipants {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-}
-
-.heroRowParticipantsLabel {
-  font-size: 0.55rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-ink-soft, #6b6b70);
-  line-height: 1;
-}
-
-.kicker {
-  margin: 0 0 4px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--color-ink-soft, #6b6b70);
-}
-
-.heroTitle {
-  margin: 0;
-  font-family: var(--font-display, inherit);
-  font-weight: 800;
-  font-stretch: condensed;
-  text-transform: uppercase;
-  font-size: clamp(28px, 8vw, 36px);
-  line-height: 1;
-  letter-spacing: -0.01em;
-  color: var(--color-ink, #0b0b0c);
-  text-align: center;
-}
-
-.heroTitleBlock {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.heroTitleBlockLeft {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.heroTitleBlockLeft .heroTitle {
-  text-align: left;
-}
-
-.heroTitleBlockLeft .kicker {
-  text-align: left;
-}
-
-.heroDistance {
-  margin: 0;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--color-ink-soft, #6b6b70);
-  text-align: center;
-}
-
-.sheetCollapsed .heroDistance {
-  font-size: 0.7rem;
-}
-
-.heroBadge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: var(--color-accent, #c6ff3d);
-  color: var(--color-ink, #0b0b0c);
-  flex-shrink: 0;
-}
-
-.heroBadgeBlock {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-}
-
-.heroBadgeLabel {
-  font-size: 0.55rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-ink-soft, #6b6b70);
-  line-height: 1;
-}
-
+/* ---------- Пояснення під шапкою ---------- */
 .heroText {
-  margin: 12px 0 16px;
-  font-size: 0.9rem;
-  line-height: 1.4;
-  color: var(--color-ink-soft, #6b6b70);
-  max-width: 42ch;
-  max-height: 60px;
-  opacity: 1;
+  max-width: 44ch;
+  max-height: 80px;
+  margin: 10px 0 14px;
   overflow: hidden;
-  transition: max-height 0.32s cubic-bezier(0.32, 0.72, 0, 1),
-    opacity 0.22s ease, margin 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--muted);
+  transition: max-height 0.32s var(--ease-spring), opacity 0.22s var(--ease-standard),
+    margin 0.32s var(--ease-spring);
 }
 
 .sheetCollapsed .heroText {
   max-height: 0;
-  opacity: 0;
   margin: 0;
-}
-
-@keyframes badgePop {
-  0% { transform: scale(0.55); opacity: 0; }
-  65% { transform: scale(1.18); opacity: 1; }
-  100% { transform: scale(1); }
-}
-
-.heroBadgeValue {
-  font-size: 1.4rem;
-  font-weight: 800;
-  line-height: 1;
-  display: inline-block;
-  animation: badgePop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.heroBadgeValueClock {
-  font-size: 0.92rem;
-  font-variant-numeric: tabular-nums;
-  animation: none;
-}
-
-.sheetBackBtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 1px solid var(--color-line, #e5e5e5);
-  background: var(--color-surface, #f7f7f5);
-  color: var(--color-ink, #0b0b0c);
-  font-size: 16px;
-  line-height: 1;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.heroParticipantsCircle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  border: none;
-  background: var(--color-accent, #c6ff3d);
-  color: var(--color-ink, #0b0b0c);
-  font-size: 1.2rem;
-  font-weight: 800;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.sheetBackSpacer {
-  width: 34px;
-  flex-shrink: 0;
+  opacity: 0;
 }
 
 .formLoading {
-  padding: 24px 4px;
-  color: var(--color-ink-soft, #6b6b70);
-  font-size: 0.85rem;
+  padding: 28px 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
   text-align: center;
 }
 
-@keyframes cardIn {
-  from { opacity: 0; transform: translateY(12px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
+/* ---------- Люди поруч: рядки, а не коробки ---------- */
 .userList {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: 600px;
-  opacity: 1;
+  gap: 2px;
+  max-height: 2000px;
+  margin: 0 -8px;
   overflow: hidden;
-  transition: max-height 0.32s cubic-bezier(0.32, 0.72, 0, 1) 0.02s,
-    opacity 0.2s ease;
+  transition: max-height 0.32s var(--ease-spring) 0.02s, opacity 0.2s var(--ease-standard);
 }
 
 .sheetCollapsed .userList {
   max-height: 0;
   opacity: 0;
-  transition: max-height 0.32s cubic-bezier(0.32, 0.72, 0, 1),
-    opacity 0.15s ease;
+  transition: max-height 0.32s var(--ease-spring), opacity 0.15s var(--ease-standard);
 }
 
 .userCard {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px;
-  border-radius: var(--radius-sm, 16px);
-  background: var(--color-surface, #f7f7f5);
+  min-height: 60px;
+  padding: 8px;
+  border-radius: var(--r-md);
   color: inherit;
   text-decoration: none;
-  transition: background 0.15s var(--ease-track, ease);
-  animation: cardIn 0.3s var(--ease-track, ease) both;
+  animation: card-in 0.36s var(--ease-out) both;
+  transition: background 0.18s var(--ease-standard), var(--press);
 }
 
-.userCard:hover {
-  background: var(--color-line, #ececea);
+@media (hover: hover) {
+  .userCard:hover {
+    background: var(--hover);
+  }
 }
 
-.userCard:nth-child(1) {
-  animation-delay: 0.04s;
+.userCard:nth-child(1) { animation-delay: 0.03s; }
+.userCard:nth-child(2) { animation-delay: 0.07s; }
+.userCard:nth-child(3) { animation-delay: 0.11s; }
+.userCard:nth-child(4) { animation-delay: 0.15s; }
+.userCard:nth-child(5) { animation-delay: 0.19s; }
+.userCard:nth-child(n + 6) { animation-delay: 0.23s; }
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(10px); }
 }
-.userCard:nth-child(2) {
-  animation-delay: 0.09s;
-}
-.userCard:nth-child(3) {
-  animation-delay: 0.14s;
-}
-.userCard:nth-child(4) {
-  animation-delay: 0.19s;
-}
-.userCard:nth-child(5) {
-  animation-delay: 0.24s;
-}
-.userCard:nth-child(n + 6) {
-  animation-delay: 0.28s;
+
+.userAvatar,
+.userAvatarImg {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .userAvatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 999px;
-  background: var(--color-ink, #0b0b0c);
-  color: var(--color-bg, #ffffff);
-  font-weight: 800;
-  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
 }
 
 .userAvatarImg {
-  width: 38px;
-  height: 38px;
-  border-radius: 999px;
   object-fit: cover;
-  flex-shrink: 0;
 }
 
 .userMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
 .userName {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--color-ink, #0b0b0c);
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .userStatus {
-  font-size: 0.75rem;
-  color: var(--color-ink-soft, #6b6b70);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.userDistance {
+  margin-left: auto;
+  padding-left: 8px;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* онлайн — зелена крапка перед статусом */
+.userStatusOnline::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
 }
 
 .emptyState {
-  padding: 14px 10px;
-  color: var(--color-ink-soft, #6b6b70);
-  font-size: 0.85rem;
+  max-width: 36ch;
+  margin: 0 auto;
+  padding: 18px 12px 8px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
   text-align: center;
 }
 
+/* ---------- Поточний збір / зона ---------- */
 .ongoingWrap {
   display: flex;
   flex-direction: column;
 }
 
+/* ключ — значення, розділені тонкою лінією */
 .zoneInfoRow {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--color-line, #e5e5e5);
+  gap: 16px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .zoneInfoLabel {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--color-ink-soft, #6b6b70);
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 
 .zoneInfoValue {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--color-ink, #0b0b0c);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .ongoingParticipantsTitle {
-  margin: 4px 0 10px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-ink-soft, #6b6b70);
-}
-
-.questLeaderboard {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-
-.questLeaderRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm, 16px);
-  background: var(--color-surface, #f7f7f5);
-  border: 1.5px solid transparent;
-  transition: background 0.15s ease;
-}
-
-.questPlace1 {
-  background: rgba(198, 255, 61, 0.15);
-  border-color: rgba(198, 255, 61, 0.4);
-}
-
-.questPlace2 {
-  background: rgba(192, 192, 192, 0.12);
-  border-color: rgba(192, 192, 192, 0.3);
-}
-
-.questPlace3 {
-  background: rgba(205, 127, 50, 0.1);
-  border-color: rgba(205, 127, 50, 0.25);
-}
-
-.questPlace {
-  font-size: 1.1rem;
-  width: 28px;
-  text-align: center;
-  flex-shrink: 0;
-}
-
-.questLeaderAvatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.questLeaderAvatarFallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--color-ink, #0b0b0c);
-  color: var(--color-bg, #fff);
+  margin: 18px 0 8px;
   font-size: 0.75rem;
-  font-weight: 800;
-  flex-shrink: 0;
-}
-
-.questLeaderName {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--color-ink, #0b0b0c);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.questLeaderKm {
-  flex-shrink: 0;
-  font-size: 0.82rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink, #0b0b0c);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .ongoingParticipantsList {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
+  margin: 0 -8px;
 }
 
 .ongoingParticipant {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  border-radius: var(--radius-sm, 16px);
-  background: var(--color-surface, #f7f7f5);
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 8px;
+  border-radius: var(--r-md);
 }
 
-.ongoingParticipantAvatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
+.ongoingParticipantAvatar,
+.ongoingParticipantAvatarImg,
+.questLeaderAvatar,
+.questLeaderAvatarFallback {
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: var(--color-ink, #0b0b0c);
-  color: var(--color-bg, #fff);
-  font-size: 0.75rem;
-  font-weight: 800;
   flex-shrink: 0;
 }
 
-.ongoingParticipantAvatarImg {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+.ongoingParticipantAvatar,
+.questLeaderAvatarFallback {
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.ongoingParticipantAvatarImg,
+.questLeaderAvatar {
   object-fit: cover;
-  flex-shrink: 0;
 }
 
-.ongoingParticipantName {
+.ongoingParticipantName,
+.questLeaderName {
   flex: 1;
   min-width: 0;
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--color-ink, #0b0b0c);
   overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* статус учасника — бліда пігулка змістового тону */
 .ongoingParticipantStatus {
   flex-shrink: 0;
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   padding: 5px 11px;
-  border-radius: 999px;
-  background: var(--color-line, #ececea);
-  color: var(--color-ink-soft, #6b6b70);
+  border-radius: var(--r-pill);
+  background: var(--control);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .statusAccepted,
 .statusArrived {
-  background: rgba(198, 255, 61, 0.4);
-  color: var(--color-ink, #0b0b0c);
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .statusPending {
-  background: var(--color-line, #ececea);
-  color: var(--color-ink-soft, #6b6b70);
+  background: var(--control);
+  color: var(--muted);
 }
 
 .statusDeclined,
 .statusLeft {
-  background: rgba(192, 35, 57, 0.12);
-  color: #c02339;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
+/* ---------- Вкладки «Учасники / Чат» — сегментований перемикач ---------- */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: 16px 0 10px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--control);
+}
+
+.tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-standard), color 0.2s var(--ease-standard), var(--press);
+}
+
+.tabActive {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.tabCount {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.creatorMark {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.inviteBtn {
+  composes: ghost from '../../styles/controls.module.css';
+  align-self: flex-start;
+  min-height: 40px;
+  margin: 8px 8px 0;
+  font-size: 0.875rem;
+}
+
+.panelActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.textDanger {
+  composes: textButton from '../../styles/controls.module.css';
+  color: var(--danger);
+}
+
+.textDanger:hover:not(:disabled) {
+  color: var(--danger);
+  opacity: 0.75;
+}
+
+/* ---------- Таблиця квесту ---------- */
+.questLeaderboard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 12px;
+}
+
+.questLeaderRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 12px 6px 8px;
+  border-radius: var(--r-md);
+  background: var(--soft);
+}
+
+.questPlace1 { background: var(--accent-soft); }
+.questPlace2 { background: var(--control); }
+.questPlace3 { background: color-mix(in srgb, var(--peach) 60%, var(--card)); }
+
+.questPlace {
+  width: 28px;
+  flex-shrink: 0;
+  font-size: 1.125rem;
+  text-align: center;
+}
+
+.questLeaderKm {
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Чекпоінти кросу ---------- */
 .checkpointProgress {
   display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
   flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 12px;
 }
 
 .checkpointStep {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--color-line, #ececea);
-  color: var(--color-ink-soft, #6b6b70);
-  font-size: 0.82rem;
-  font-weight: 800;
-  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  background: var(--control);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  transition: background 0.3s var(--ease-standard), color 0.3s var(--ease-standard);
 }
 
 .checkpointStepPassed {
-  background: var(--color-accent, #c6ff3d);
-  color: var(--color-ink, #0b0b0c);
-  box-shadow: 0 2px 8px rgba(198, 255, 61, 0.4);
+  background: var(--accent);
+  color: var(--on-accent);
+  animation: badge-pop 0.45s var(--ease-pop);
 }
 
 .checkpointStepNumber {
@@ -651,43 +682,20 @@
 }
 
 .leaveBtn {
-  margin-top: 18px;
+  composes: danger from '../../styles/controls.module.css';
   width: 100%;
-  background: transparent;
-  border: 1.5px solid rgba(192, 35, 57, 0.35);
-  color: #c02339;
-  padding: 13px 18px;
-  min-height: 50px;
-  border-radius: 14px;
-  font-size: 0.92rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.1s ease;
+  margin-top: 18px;
 }
 
-.leaveBtn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.leaveBtn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .leaveBtn:hover:not(:disabled) {
-    background: rgba(192, 35, 57, 0.08);
-  }
-}
-
+/* ---------- Затемнення під розгорнутим аркушем ---------- */
 .scrim {
   position: absolute;
   inset: 0;
-  z-index: 550;
-  background: rgba(11, 11, 12, 0.22);
+  z-index: var(--z-scrim);
+  background: color-mix(in srgb, #121212 26%, transparent);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.34s var(--ease-out);
 }
 
 .scrimVisible {
@@ -695,44 +703,36 @@
   pointer-events: auto;
 }
 
+/* «Тільки друзі» — пігулка над згорнутим аркушем */
 .filterBadge {
   position: absolute;
   left: 50%;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 100px);
-  transform: translateX(-50%);
-  z-index: 800;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: var(--color-ink, #0b0b0c);
-  color: var(--color-bg, #fff);
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
+  bottom: calc(var(--edge-bottom) + 118px);
+  z-index: var(--z-sticky);
+  padding: 8px 14px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--card);
+  font-size: 0.8125rem;
+  font-weight: 600;
   line-height: 1.2;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+  transform: translateX(-50%);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .heroBadgeValue,
-  .userCard {
-    animation: none;
-  }
-
-  .scrim,
-  .sheet,
-  .heroText,
-  .userList {
-    transition-duration: 0.01ms !important;
+@media (min-width: 560px) {
+  .sheet {
+    left: 50%;
+    right: auto;
+    width: 480px;
+    margin-left: -240px;
   }
 }
 
-@media (min-width: 480px) {
-  .sheet { max-width: 480px; margin: 0 auto; }
-}
-
+/* на телефоні розгорнутий аркуш накриває й острівці вгорі */
 @media (max-width: 768px) {
   .sheet {
-    z-index: 750;
+    z-index: calc(var(--z-sticky) + 10);
   }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 // Drag distance (px) needed to trigger a state change when releasing the sheet.
 const COLLAPSE_THRESHOLD = 60;
@@ -30,25 +30,6 @@ export default function useBottomSheetDrag({
   const isDraggingRef = useRef(false);
   const rafRef = useRef(null);
   const hasDragged = useRef(false);
-  const pillsRef = useRef(null);
-  const pillsScrollingRef = useRef(false);
-
-  const handlePillsScroll = useCallback(() => {
-    const el = pillsRef.current;
-    if (!el || pillsScrollingRef.current) return;
-    const half = el.scrollWidth / 2;
-    let reset = 0;
-    if (el.scrollLeft >= half) {
-      reset = -half;
-    } else if (el.scrollLeft <= 0) {
-      reset = half;
-    }
-    if (reset !== 0) {
-      pillsScrollingRef.current = true;
-      el.scrollLeft += reset;
-      requestAnimationFrame(() => { pillsScrollingRef.current = false; });
-    }
-  }, []);
 
   const applyDragTransform = () => {
     rafRef.current = null;
@@ -152,8 +133,6 @@ export default function useBottomSheetDrag({
     isDragging,
     isClosing,
     sheetRef,
-    pillsRef,
-    handlePillsScroll,
     handlePointerDown,
     handlePointerMove,
     finishDrag,

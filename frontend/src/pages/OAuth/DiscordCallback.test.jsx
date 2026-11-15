@@ -24,13 +24,16 @@ vi.mock('../../utils/apiErrors.js', () => ({
 vi.mock('../../utils/discordAuth.js', () => ({
   getDiscordRedirectUri: () => 'http://localhost:5174/oauth/discord/callback',
   claimDiscordCallback: vi.fn(() => true),
+  verifyDiscordState: vi.fn(() => true),
 }))
 
 import api from '../../api/axios.js'
+import { verifyDiscordState } from '../../utils/discordAuth.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { claimDiscordCallback } from '../../utils/discordAuth.js'
 
-function renderCallback(search = '?code=abc123') {
+function renderCallback(search = '?code=abc123&state=test-state') {
+  sessionStorage.setItem('scalaris:discord_state', 'test-state')
   window.history.pushState({}, '', `/oauth/discord/callback${search}`)
   return render(
     <MemoryRouter>
@@ -179,5 +182,12 @@ describe('DiscordCallback', () => {
     useAuth.mockReturnValue({ loading: false, isAuthenticated: true })
     renderCallback('?error=denied')
     expect(screen.getByRole('button', { name: /назад до профілю/i })).toBeInTheDocument()
+  })
+
+  it('rejects a callback whose state does not match (login CSRF)', () => {
+    verifyDiscordState.mockReturnValueOnce(false)
+    useAuth.mockReturnValue({ isAuthenticated: false, loading: false, loginWithDiscord: vi.fn(), updateUser: vi.fn() })
+    renderCallback('?code=evil&state=forged')
+    expect(screen.getByText(/застарів або прийшов не від нас/)).toBeInTheDocument()
   })
 })

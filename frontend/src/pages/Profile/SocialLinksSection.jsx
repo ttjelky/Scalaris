@@ -1,6 +1,7 @@
 import { DiscordIcon } from './icons';
 import styles from './SocialLinksSection.module.css';
 
+import { t } from '../../i18n';
 export default function SocialLinksSection({
   discordUsername,
   socialError,
@@ -10,7 +11,7 @@ export default function SocialLinksSection({
 }) {
   return (
     <div className={styles.socialSection}>
-      <span className={styles.label}>Соцмережі</span>
+      <span className={styles.label}>{t('Соцмережі')}</span>
 
       {socialError && (
         <p className={styles.formError} role="alert">
@@ -30,7 +31,7 @@ export default function SocialLinksSection({
               onClick={onDisconnectDiscord}
               type="button"
               disabled={discordUnlinking}
-              aria-label="Відʼєднати Discord"
+              aria-label={t('Відʼєднати Discord')}
             >
               {discordUnlinking ? '…' : '×'}
             </button>

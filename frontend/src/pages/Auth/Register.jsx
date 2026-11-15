@@ -6,6 +6,7 @@ import { redirectToDiscordAuthorize, MissingDiscordClientIdError } from '../../u
 import AuthLayout from './AuthLayout';
 import form from './Form.module.css';
 
+import { t } from '../../i18n';
 const initialValues = { username: '', email: '', password: '', passwordConfirm: '' };
 
 export default function Register() {
@@ -24,8 +25,8 @@ export default function Register() {
     } catch (err) {
       setError(
         err instanceof MissingDiscordClientIdError
-          ? 'Реєстрація через Discord тимчасово недоступна.'
-          : 'Не вдалося почати реєстрацію через Discord. Спробуй ще раз.'
+          ? t('Реєстрація через Discord тимчасово недоступна.')
+          : t('Не вдалося почати реєстрацію через Discord. Спробуй ще раз.')
       );
     }
   };
@@ -43,10 +44,10 @@ export default function Register() {
 
   const validate = () => {
     const errors = {};
-    if (values.username.trim().length < 3) errors.username = 'Мінімум 3 символи.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.email = 'Введи коректний email.';
-    if (values.password.length < 8) errors.password = 'Мінімум 8 символів.';
-    if (values.password !== values.passwordConfirm) errors.passwordConfirm = 'Паролі не збігаються.';
+    if (values.username.trim().length < 3) errors.username = t('Мінімум 3 символи.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.email = t('Введи коректний email.');
+    if (values.password.length < 8) errors.password = t('Мінімум 8 символів.');
+    if (values.password !== values.passwordConfirm) errors.passwordConfirm = t('Паролі не збігаються.');
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -62,7 +63,7 @@ export default function Register() {
       navigate('/home', { replace: true });
     } catch (err) {
       const { fieldErrors: apiFieldErrors, generalError } = parseApiError(err, {
-        fallback: 'Щось пішло не так під час створення акаунта. Спробуй ще раз.',
+        fallback: t('Щось пішло не так під час створення акаунта. Спробуй ще раз.'),
       });
 
       if (Object.keys(apiFieldErrors).length > 0) {
@@ -78,15 +79,15 @@ export default function Register() {
 
   return (
     <AuthLayout
-      eyebrow="Приєднуйся до клубу"
-      title="Почни свій забіг"
-      subtitle="Створи акаунт, щоб бачити активності та зʼявитися на карті."
+      eyebrow={t('Приєднуйся до клубу')}
+      title={t('Почни свій забіг')}
+      subtitle={t('Створи акаунт, щоб бачити активності та зʼявитися на карті.')}
       pending={pending}
       footer={
         <span>
-          Вже є акаунт?{' '}
+          {t('Вже є акаунт?')}{' '}
           <Link to="/login" className={form.link}>
-            Увійти
+            {t('Увійти')}
           </Link>
         </span>
       }
@@ -100,13 +101,13 @@ export default function Register() {
 
         <div className={form.row}>
           <label className={form.field}>
-            <span className={form.label}>Юзернейм</span>
+            <span className={form.label}>{t('Юзернейм')}</span>
             <input
               className={`${form.input} ${fieldErrors.username ? form.inputError : ''}`}
               type="text"
               name="username"
               autoComplete="username"
-              placeholder="нікнейм"
+              placeholder={t('нікнейм')}
               value={values.username}
               onChange={onChange}
               required
@@ -132,13 +133,13 @@ export default function Register() {
         </div>
 
         <label className={form.field}>
-          <span className={form.label}>Пароль</span>
+          <span className={form.label}>{t('Пароль')}</span>
           <input
             className={`${form.input} ${fieldErrors.password ? form.inputError : ''}`}
             type="password"
             name="password"
             autoComplete="new-password"
-            placeholder="Мінімум 8 символів"
+            placeholder={t('Мінімум 8 символів')}
             value={values.password}
             onChange={onChange}
             required
@@ -147,13 +148,13 @@ export default function Register() {
         </label>
 
         <label className={form.field}>
-          <span className={form.label}>Підтвердження пароля</span>
+          <span className={form.label}>{t('Підтвердження пароля')}</span>
           <input
             className={`${form.input} ${fieldErrors.passwordConfirm ? form.inputError : ''}`}
             type="password"
             name="passwordConfirm"
             autoComplete="new-password"
-            placeholder="Введи ще раз"
+            placeholder={t('Введи ще раз')}
             value={values.passwordConfirm}
             onChange={onChange}
             required
@@ -164,16 +165,16 @@ export default function Register() {
         </label>
 
         <button className={form.submit} type="submit" disabled={pending}>
-          {pending ? 'Створюємо акаунт…' : 'Створити акаунт'}
+          {pending ? t('Створюємо акаунт…') : t('Створити акаунт')}
         </button>
 
         <div className={form.divider}>
-          <span>або</span>
+          <span>{t('або')}</span>
         </div>
 
         <button className={form.discordButton} type="button" onClick={onDiscordRegister} disabled={pending}>
           <DiscordMark />
-          Зареєструватися через Discord
+          {t('Зареєструватися через Discord')}
         </button>
       </form>
     </AuthLayout>

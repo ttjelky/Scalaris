@@ -1,0 +1,414 @@
+/* ── Форми активностей у нижньому аркуші ─────────────────────────────────
+   Збір, крос, ігрова зона й квест мають один вигляд, тому стилі спільні:
+   кожна форма імпортує цей модуль. Кнопки, поля й чипи — з controls.module.css. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding-top: 6px;
+}
+
+/* ---------- Поле: мітка зверху, контрол під нею ---------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.field > label:first-child {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* composes працює лише з одиночним класом, а тут поля без класів у JSX —
+   тож значення ті самі, що в controls.module.css → .input */
+/* підказка під міткою — звичайним текстом, а не в дужках у мітці */
+.hint {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.field input:not([type='checkbox']):not([type='range']),
+.field textarea {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--control);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.4;
+  appearance: none;
+  outline: none;
+  resize: none;
+  transition: background 0.15s var(--ease-standard), border-color 0.15s var(--ease-standard),
+    box-shadow 0.15s var(--ease-standard);
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
+  color: var(--faint);
+}
+
+.field input:not([type='checkbox']):not([type='range']):focus,
+.field textarea:focus {
+  border-color: var(--ink);
+  background: var(--card);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.textarea {
+  min-height: 72px;
+}
+
+/* ---------- Карта вибору місця ---------- */
+.mapPreview {
+  height: 220px;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--soft);
+  /* тонка рамка, щоб світла карта не зливалась з білим аркушем */
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  isolation: isolate;
+}
+
+.mapActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.locationBtn {
+  composes: chip from './controls.module.css';
+}
+
+.coordsHint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* точка, яку тягне користувач (lib/mapTiles.js → pickerIcon) */
+:global(.map-picker) {
+  background: none;
+  border: 0;
+}
+
+:global(.map-picker) span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #121212;
+  border: 4px solid var(--accent);
+  box-shadow: var(--shadow-sm);
+  cursor: grab;
+}
+
+/* чекпоінт кросу — пастельне коло з номером */
+:global(.map-picker--numbered) span {
+  background: var(--pin, var(--accent));
+  border: 3px solid #fff;
+  color: #121212;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* ---------- Чекпоінти під картою ---------- */
+.checkpointList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.checkpointChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 4px 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--control);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.checkpointDot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.checkpointLabel {
+  min-width: 10px;
+  text-align: center;
+}
+
+.checkpointRemove {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s var(--ease-standard), color 0.15s var(--ease-standard), var(--press);
+}
+
+.checkpointRemove:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* ---------- Тривалість: чипи + своє значення ---------- */
+.durationRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.durationPill {
+  composes: chip from './controls.module.css';
+}
+
+.durationPillActive {
+  composes: chipActive from './controls.module.css';
+}
+
+.field .durationInput {
+  max-width: 140px;
+}
+
+/* «Без обмеження часу» — рядок із чекбоксом */
+.noTimeLimitToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+
+.noTimeLimitToggle input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+/* ---------- Радіус зони ---------- */
+.slider {
+  width: 100%;
+  height: 6px;
+  margin: 10px 0 0;
+  border-radius: var(--r-pill);
+  background: var(--control-active);
+  -webkit-appearance: none;
+  appearance: none;
+  outline: none;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-thumb {
+  width: 26px;
+  height: 26px;
+  border: 4px solid var(--card);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: var(--shadow-sm);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: transform 0.3s var(--ease-pop);
+}
+
+.slider:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 4px solid var(--card);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.radiusLabels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* «Для всіх / Тільки друзі» — одна кнопка-перемикач */
+.toggleBtn {
+  composes: chip from './controls.module.css';
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+.toggleBtnActive {
+  composes: chipActive from './controls.module.css';
+}
+
+/* ---------- Квест: пояснення в персиковій плитці (тон квесту) ---------- */
+.questBanner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--tone-quest);
+  color: var(--on-pastel);
+}
+
+.questIcon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.7);
+  flex-shrink: 0;
+}
+
+.questDesc {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* ---------- Учасники ---------- */
+.filterToggle {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--control);
+}
+
+/* сегментований перемикач: «Усі» / «Друзі» */
+.filterBtn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-standard), color 0.2s var(--ease-standard), var(--press);
+}
+
+.filterBtnActive {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.participantsList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.participant {
+  composes: chip from './controls.module.css';
+  min-height: 44px;
+  padding: 0 16px 0 6px;
+}
+
+.participantActive {
+  composes: chipActive from './controls.module.css';
+}
+
+.participantAvatar,
+.participantAvatarImg {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.participantAvatar {
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.participantAvatarImg {
+  object-fit: cover;
+}
+
+.empty {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* ---------- Помилки й дії ---------- */
+.fieldError {
+  composes: fieldError from './controls.module.css';
+}
+
+.serverErrors {
+  composes: formError from './controls.module.css';
+}
+
+/* кнопки липнуть до низу аркуша, поки прокручуєш довгу форму */
+.actions {
+  position: sticky;
+  bottom: -20px;
+  display: flex;
+  gap: 8px;
+  margin: 0 -20px -20px;
+  padding: 14px 20px 20px;
+  background: linear-gradient(to bottom, transparent, var(--card) 30%);
+}
+
+.cancelBtn {
+  composes: ghost from './controls.module.css';
+  flex: 1;
+}
+
+.submitBtn {
+  composes: primary from './controls.module.css';
+  flex: 1.4;
+}

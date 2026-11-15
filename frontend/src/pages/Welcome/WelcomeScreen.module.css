@@ -1,37 +1,23 @@
-:global(html),
-:global(body),
-:global(#root) {
-  margin: 0;
-  padding: 0;
-  height: 100%;
-  width: 100%;
-}
-
-:global(body) {
-  background-color: #0b0c0f;
-}
-
-:global(*) {
-  box-sizing: border-box;
-}
+/* ── Перший екран: вуличні фото, лід і гігантська назва внизу ────────────
+   Завжди темний — це фото, а не інтерфейс, тож кольори тут свої, світлі
+   на темному, незалежно від теми застосунку. */
 
 .screen {
   position: relative;
-  min-height: 100dvh;
-  width: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  min-height: 100svh;
   overflow: hidden;
-  background: linear-gradient(160deg, #14151a 0%, #1c1e24 45%, #0b0c0f 100%);
-  color: #fff;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  isolation: isolate;
+  background: #0b0b0c;
+  color: #f3f2ee;
 }
 
+/* ---------- Слайдшоу ---------- */
 .slideshow {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: -2;
 }
 
 .slide {
@@ -39,171 +25,183 @@
   inset: 0;
   background-size: cover;
   background-position: center;
-  opacity: 0;
-  transition: opacity 1.8s ease;
+  transition: opacity 1.8s var(--ease-in-out);
   will-change: opacity, transform;
-  animation: kenBurns 20s ease-in-out infinite alternate;
+  animation: ken-burns 20s ease-in-out infinite alternate;
 }
 
-@keyframes kenBurns {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.08);
-  }
+@keyframes ken-burns {
+  to { transform: scale(1.08); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .slide {
-    transition: none;
-    animation: none;
-  }
-}
-
+/* затемнення: зверху — під логотип, знизу — щільне під текст і назву */
 .overlay {
   position: absolute;
   inset: 0;
+  z-index: -1;
   background:
-    linear-gradient(to bottom, rgba(8, 9, 10, 0.38) 0%, rgba(8, 9, 10, 0) 20%),
-    linear-gradient(
-      to bottom,
-      rgba(8, 9, 10, 0) 0%,
-      rgba(8, 9, 10, 0.05) 40%,
-      rgba(8, 9, 10, 0.65) 72%,
-      rgba(6, 7, 8, 0.95) 100%
-    );
+    linear-gradient(to bottom, rgba(11, 11, 12, 0.5) 0%, rgba(11, 11, 12, 0) 22%),
+    linear-gradient(to bottom, rgba(11, 11, 12, 0) 30%, rgba(11, 11, 12, 0.7) 62%, #0b0b0c 100%);
   pointer-events: none;
 }
 
+/* ---------- Мета-рядок: логотип ліворуч, підпис праворуч ---------- */
 .header {
-  position: relative;
-  z-index: 1;
-  padding: max(20px, env(safe-area-inset-top)) 24px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: max(20px, env(safe-area-inset-top)) var(--page-gutter) 0;
+  animation: fade 1s var(--ease-out) 0.5s both;
 }
 
 .logo {
-  height: 46px;
   width: auto;
-  filter: brightness(0) invert(1) drop-shadow(0 1px 8px rgba(0, 0, 0, 0.45));
+  height: 40px;
+  filter: brightness(0) invert(1);
 }
 
+.meta {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: rgba(243, 242, 238, 0.62);
+}
+
+/* ---------- Текст і дії ---------- */
 .content {
-  position: relative;
-  z-index: 1;
-  padding: 0 24px max(28px, env(safe-area-inset-bottom));
+  flex: 1;
   display: flex;
   flex-direction: column;
-}
-
-.liveBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.pulseDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #c6ff3d;
-  box-shadow: 0 0 0 0 rgba(198, 255, 61, 0.6);
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(198, 255, 61, 0.55);
-  }
-  70% {
-    box-shadow: 0 0 0 8px rgba(198, 255, 61, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(198, 255, 61, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pulseDot {
-    animation: none;
-  }
-}
-
-.title {
-  margin: 0 0 4px;
-  font-weight: 800;
-  font-size: clamp(28px, 8.5vw, 40px);
-  line-height: 1.05;
-  letter-spacing: -0.01em;
+  justify-content: flex-end;
+  gap: 22px;
+  padding: 40px var(--page-gutter) 28px;
+  animation: fade 1s var(--ease-out) 0.6s both;
 }
 
 .subtitle {
-  margin: 0 0 20px;
-  max-width: 30ch;
-  font-size: 16px;
-  line-height: 1.4;
-  color: rgba(255, 255, 255, 0.75);
+  max-width: 22ch;
+  margin: 0;
+  font-size: clamp(1.5rem, 1rem + 2.4vw, 2.75rem);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  color: rgba(243, 242, 238, 0.6);
+}
+
+/* ключове речення ліду — повним кольором */
+.hl {
+  color: #f3f2ee;
+}
+
+.activities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px 0 10px;
+  border-radius: var(--r-pill);
+  background: rgba(243, 242, 238, 0.1);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #f3f2ee;
+}
+
+.activity::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tone);
 }
 
 .actions {
   display: flex;
-  gap: 10px;
-  align-self: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .button {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 50px;
-  padding: 0 24px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 700;
+  min-height: 52px;
+  padding: 0 28px;
+  border-radius: var(--r-pill);
+  font-size: 1rem;
+  font-weight: 600;
   text-decoration: none;
-  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease,
-    color 0.15s ease;
+  transition: background 0.3s var(--ease-standard), color 0.3s var(--ease-standard), var(--press);
 }
 
-.button:active {
-  transform: scale(0.97);
-}
-
-.button:focus-visible {
-  outline: 2px solid #c6ff3d;
-  outline-offset: 2px;
-}
-
+/* на темному головна дія — біла пігулка (як головна кнопка в темній темі) */
 .primary {
-  background: #fff;
-  color: #0b0c0f;
-}
-
-.primary:hover {
-  background: #c6ff3d;
-  color: #0b0c0f;
+  background: #f3f2ee;
+  color: #0b0b0c;
 }
 
 .secondary {
-  background: transparent;
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(243, 242, 238, 0.12);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #f3f2ee;
 }
 
-.secondary:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: #fff;
+@media (hover: hover) {
+  /* наведення на головну — лаймовий акцент бренду */
+  .primary:hover {
+    background: var(--accent);
+  }
+
+  .secondary:hover {
+    background: rgba(243, 242, 238, 0.2);
+  }
 }
 
-@media (min-width: 480px) {
+.button:focus-visible {
+  outline-color: var(--accent);
+}
+
+/* ---------- Гігантська назва на всю ширину, виїжджає з-під маски ---------- */
+.title {
+  margin: 0;
+  padding: 0 calc(var(--page-gutter) - 0.04em) max(8px, env(safe-area-inset-bottom));
+  overflow: hidden;
+  font-size: min(27vw, 22rem);
+  font-weight: 600;
+  letter-spacing: -0.07em;
+  line-height: 0.8;
+  color: #f3f2ee;
+}
+
+.titleWord {
+  display: inline-block;
+  padding-top: 0.06em;
+  animation: rise 1.2s var(--ease-out) 0.15s both;
+}
+
+@keyframes rise {
+  from { transform: translateY(100%); }
+}
+
+@keyframes fade {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+@media (min-width: 900px) {
   .content {
-    padding-left: 32px;
-    padding-right: 32px;
     padding-bottom: 40px;
   }
 }

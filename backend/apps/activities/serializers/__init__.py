@@ -1,7 +1,9 @@
 from .activity import (
     ActivityListSerializer,
-    ActivityParticipantSerializer,
     ActivitySerializer,
+    ActivityHistorySerializer,
+    ActivityMessageSerializer,
+    InviteMoreSerializer,
     CheckpointReadSerializer,
     CheckpointWriteSerializer,
 )
@@ -10,7 +12,9 @@ from .location import LocationSerializer
 
 __all__ = [
     'ActivityListSerializer',
-    'ActivityParticipantSerializer',
+    'ActivityHistorySerializer',
+    'ActivityMessageSerializer',
+    'InviteMoreSerializer',
     'ActivitySerializer',
     'CheckpointReadSerializer',
     'CheckpointWriteSerializer',

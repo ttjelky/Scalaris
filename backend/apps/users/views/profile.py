@@ -1,7 +1,21 @@
-from rest_framework import generics, permissions
+from django.contrib.auth import update_session_auth_hash
+from django.db import transaction
+from django.http import Http404
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from ..models import User
-from ..serializers import UserPublicSerializer, UserSerializer
+from ..cookies import clear_refresh_cookie
+from ..models import PushSubscription, User
+from ..privacy import relations_for
+from ..serializers import (
+    ChangeEmailSerializer,
+    ChangePasswordSerializer,
+    DeleteAccountSerializer,
+    PushSubscriptionSerializer,
+    UserPublicSerializer,
+    UserSerializer,
+)
 
 
 class MeView(generics.RetrieveUpdateAPIView):
@@ -13,6 +27,130 @@ class MeView(generics.RetrieveUpdateAPIView):
 
 
 class UserDetailView(generics.RetrieveAPIView):
-    queryset = User.objects.all()
+    """Чужий профіль. Хто заблокував мене — для мене не існує (404).
+    Кого заблокував я — бачу, щоб мати змогу розблокувати."""
+    queryset = User.objects.filter(is_active=True)
     serializer_class = UserPublicSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_object(self):
+        obj = super().get_object()
+        if obj.pk in relations_for(self.request).blocked_by_ids:
+            raise Http404
+        return obj
+
+
+class UserStatsView(APIView):
+    """GET /api/users/<pk>/stats/ — статистика для профілю."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        from apps.activities.stats import user_stats
+
+        user = generics.get_object_or_404(User, pk=pk, is_active=True)
+        if user.pk in relations_for(request).blocked_by_ids:
+            raise Http404
+        return Response(user_stats(user))
+
+
+class ChangePasswordView(APIView):
+    """POST /api/users/me/password/ — змінити або вперше встановити пароль."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        request.user.set_password(serializer.validated_data['password'])
+        request.user.save(update_fields=['password'])
+        update_session_auth_hash(request, request.user)
+        return Response({'detail': 'Пароль збережено.'})
+
+
+class ChangeEmailView(APIView):
+    """POST /api/users/me/email/ — змінити пошту (потрібен пароль, якщо він є)."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangeEmailSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        request.user.email = serializer.validated_data['email']
+        request.user.save(update_fields=['email'])
+        return Response(UserSerializer(request.user, context={'request': request}).data)
+
+
+class DeleteAccountView(APIView):
+    """POST /api/users/me/delete/ — назавжди видалити акаунт і всі дані."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = DeleteAccountSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            user = request.user
+            if user.avatar:
+                user.avatar.delete(save=False)
+            user.delete()
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        clear_refresh_cookie(response)
+        return response
+
+
+class ExportDataView(APIView):
+    """GET /api/users/me/export/ — усі мої дані одним JSON-файлом."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from apps.activities.models import Activity, ActivityMessage, Invitation, Location
+
+        user = request.user
+        location = Location.objects.filter(user=user).first()
+        data = {
+            'profile': UserSerializer(user, context={'request': request}).data,
+            'date_joined': user.date_joined.isoformat(),
+            'last_location': {
+                'latitude': location.point.y, 'longitude': location.point.x,
+                'updated_at': location.updated_at.isoformat(),
+            } if location else None,
+            'friends': list(user.friends.values('id', 'username')),
+            'blocked': list(user.blocking.values('blocked_id', 'created_at')),
+            'activities_created': [
+                {'id': a.pk, 'title': a.title, 'category': a.category, 'status': a.live_status,
+                 'started_at': a.started_at.isoformat(), 'latitude': a.point.y, 'longitude': a.point.x}
+                for a in Activity.objects.filter(creator=user)
+            ],
+            'invitations': list(Invitation.objects.filter(to_user=user).values(
+                'activity_id', 'status', 'created_at', 'arrived_at', 'distance_m',
+            )),
+            'messages': list(ActivityMessage.objects.filter(author=user).values('activity_id', 'text', 'created_at')),
+            'reports_made': list(user.reports_made.values('reported_id', 'reason', 'details', 'created_at')),
+        }
+        response = Response(data)
+        response['Content-Disposition'] = 'attachment; filename="scalaris-data.json"'
+        return response
+
+
+class PushSubscribeView(APIView):
+    """POST — підписати цей браузер на push; DELETE — відписати."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = PushSubscriptionSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(status=status.HTTP_201_CREATED)
+
+    def delete(self, request):
+        endpoint = request.data.get('endpoint')
+        PushSubscription.objects.filter(user=request.user, endpoint=endpoint).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PushConfigView(APIView):
+    """GET — публічний VAPID-ключ (або null, якщо push не налаштовано)."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from django.conf import settings
+        from ..push import push_enabled
+
+        return Response({'public_key': settings.VAPID_PUBLIC_KEY if push_enabled() else None})

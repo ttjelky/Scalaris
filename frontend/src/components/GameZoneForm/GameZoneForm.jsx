@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import { TILE_MAX_ZOOM, TILE_URL, pickerIcon, ACCENT } from '../../lib/mapTiles';
 import api from '../../api/axios';
-import styles from './GameZoneForm.module.css';
-import { TILE_MAX_ZOOM, TILE_URL } from '../Map/tiles';
+// Усі чотири форми активностей мають один вигляд — стилі спільні
+import styles from '../../styles/sheetForm.module.css';
+import { mapActivityErrors } from '../../utils/formErrors';
 
+import { t } from '../../i18n';
 const MIN_RADIUS = 20;
 const MAX_RADIUS = 500;
 const DEFAULT_RADIUS = 80;
@@ -41,8 +44,8 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
     } else {
       circleRef.current = L.circle(pos, {
         radius: r,
-        color: '#c6ff3d',
-        fillColor: '#c6ff3d',
+        color: ACCENT,
+        fillColor: ACCENT,
         fillOpacity: 0.18,
         weight: 2,
       }).addTo(mapRef.current);
@@ -54,7 +57,8 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
     if (markerRef.current) {
       markerRef.current.setLatLng(p);
     } else {
-      markerRef.current = L.marker(p, { draggable: true }).addTo(mapRef.current);
+      const icon = pickerIcon();
+      markerRef.current = L.marker(p, { draggable: true, ...(icon ? { icon } : {}) }).addTo(mapRef.current);
       markerRef.current.on('dragend', (e) => {
         const q = e.target.getLatLng();
         const pos = [q.lat, q.lng];
@@ -109,6 +113,8 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
       markerRef.current = null;
       circleRef.current = null;
     };
+  // карту створюємо один раз на монтування; початкова позиція далі не змінюється
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleRadiusChange = (val) => {
@@ -119,7 +125,7 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
 
   const handleUseMyLocation = () => {
     if (!navigator.geolocation) {
-      setClientErrors((s) => ({ ...s, location: 'Геолокація недоступна в цьому браузері.' }));
+      setClientErrors((s) => ({ ...s, location: t('Геолокація недоступна в цьому браузері.') }));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -134,7 +140,7 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
         setClientErrors((s) => ({ ...s, location: undefined }));
       },
       () => {
-        setClientErrors((s) => ({ ...s, location: 'Не вдалося отримати поточну позицію.' }));
+        setClientErrors((s) => ({ ...s, location: t('Не вдалося отримати поточну позицію.') }));
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -142,8 +148,8 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
 
   const validate = () => {
     const errs = {};
-    if (!latLng) errs.location = 'Постав мітку на карті.';
-    if (!title.trim()) errs.title = 'Введіть назву зони.';
+    if (!latLng) errs.location = t('Постав мітку на карті.');
+    if (!title.trim()) errs.title = t('Введіть назву зони.');
     setClientErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -169,11 +175,10 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
       const { data } = await api.post('/activities/', body);
       if (onCreated) onCreated(data);
     } catch (err) {
-      if (err?.response?.data) {
-        setErrors(err.response.data);
-      } else {
-        setErrors({ non_field_errors: ['Неочікувана помилка. Спробуйте пізніше.'] });
-      }
+      // помилки — під свої поля; решта — одним рядком над кнопками
+      const { fields, general } = mapActivityErrors(err);
+      setClientErrors((prev) => ({ ...prev, ...fields }));
+      setErrors(general);
     } finally {
       setSubmitting(false);
     }
@@ -182,10 +187,10 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
       <div className={styles.field}>
-        <label>Назва зони *</label>
+        <label>{t('Назва зони')}</label>
         <input
           type="text"
-          placeholder="Напр. Баскетбольне поле"
+          placeholder={t('Напр. Баскетбольне поле')}
           value={title}
           onChange={(e) => { setTitle(e.target.value); setClientErrors((s) => ({ ...s, title: undefined })); }}
           maxLength={120}
@@ -194,9 +199,9 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
       </div>
 
       <div className={styles.field}>
-        <label>Опис</label>
+        <label>{t('Опис')}</label>
         <textarea
-          placeholder="Що тут відбувається?"
+          placeholder={t('Що тут відбувається?')}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={2}
@@ -205,7 +210,7 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
       </div>
 
       <div className={styles.field}>
-        <label>Місце на карті *</label>
+        <label>{t('Місце на карті')}</label>
         <div className={styles.mapPreview} ref={mapContainerRef} />
         <div className={styles.mapActions}>
           <button type="button" className={styles.locationBtn} onClick={handleUseMyLocation}>
@@ -213,7 +218,7 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
               <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2" />
               <path d="M12 2V5M12 19V22M2 12H5M19 12H22" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
-            Моя позиція
+            {t('Моя позиція')}
           </button>
           {latLng && (
             <span className={styles.coordsHint}>
@@ -225,7 +230,7 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
       </div>
 
       <div className={styles.field}>
-        <label>Радіус: {radius} м</label>
+        <label>{t('Радіус: {n} м', { n: radius })}</label>
         <input
           type="range"
           min={MIN_RADIUS}
@@ -236,36 +241,30 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
           className={styles.slider}
         />
         <div className={styles.radiusLabels}>
-          <span>{MIN_RADIUS} м</span>
-          <span>{MAX_RADIUS} м</span>
+          <span>{t('{n} м', { n: MIN_RADIUS })}</span>
+          <span>{t('{n} м', { n: MAX_RADIUS })}</span>
         </div>
       </div>
 
       <div className={styles.field}>
-        <label>Кому видно</label>
+        <label>{t('Кому видно')}</label>
         <button
           type="button"
           className={`${styles.toggleBtn} ${isFriendsOnly ? styles.toggleBtnActive : ''}`}
           onClick={() => setIsFriendsOnly((v) => !v)}
         >
-          {isFriendsOnly ? 'Тільки друзі' : 'Для всіх'}
+          {isFriendsOnly ? t('Тільки друзі') : t('Для всіх')}
         </button>
       </div>
 
       {errors && (
-        <div className={styles.serverErrors}>
-          {typeof errors === 'string'
-            ? <div>{errors}</div>
-            : Object.entries(errors).map(([k, v]) => (
-                <div key={k}><strong>{k}:</strong> {Array.isArray(v) ? v.join('; ') : String(v)}</div>
-              ))}
-        </div>
+        <div className={styles.serverErrors} role="alert">{errors}</div>
       )}
 
       <div className={styles.actions}>
-        <button type="button" onClick={onCancel} className={styles.cancelBtn}>Скасувати</button>
+        <button type="button" onClick={onCancel} className={styles.cancelBtn}>{t('Скасувати')}</button>
         <button type="submit" className={styles.submitBtn} disabled={submitting}>
-          {submitting ? 'Створюємо…' : 'Створити зону'}
+          {submitting ? t('Створюємо…') : t('Створити зону')}
         </button>
       </div>
     </form>

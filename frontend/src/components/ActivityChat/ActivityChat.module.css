@@ -1,0 +1,96 @@
+/* ── Чат учасників у нижньому аркуші ──────────────────────────────────── */
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  min-height: 120px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 2px;
+}
+
+.hint {
+  margin: auto 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 85%;
+  animation: msg-in 0.3s var(--ease-out) both;
+}
+
+.mine {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.author {
+  padding-left: 12px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.bubble {
+  padding: 9px 14px;
+  border-radius: var(--r-lg);
+  background: var(--control);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* моє повідомлення — чорна бульбашка, як головна дія */
+.mine .bubble {
+  background: var(--btn-bg);
+  color: var(--btn-text);
+}
+
+.time {
+  padding: 0 10px;
+  color: var(--faint);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  composes: formError from '../../styles/controls.module.css';
+}
+
+.form {
+  display: flex;
+  gap: 8px;
+}
+
+.input {
+  composes: input from '../../styles/controls.module.css';
+  flex: 1;
+  border-radius: var(--r-pill);
+}
+
+.send {
+  composes: primary from '../../styles/controls.module.css';
+  width: 48px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+@keyframes msg-in {
+  from { opacity: 0; transform: translateY(6px); }
+}

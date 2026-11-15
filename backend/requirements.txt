@@ -35,3 +35,7 @@ typing_extensions==4.16.0
 tzdata==2026.2
 ujson==5.13.0
 zope.interface==8.5
+pywebpush==2.0.3
+py-vapid==1.9.6
+http-ece==1.2.1
+requests==2.34.2

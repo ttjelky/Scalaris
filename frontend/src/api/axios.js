@@ -52,6 +52,31 @@ api.interceptors.request.use((config) => {
 
 let refreshPromise = null;
 
+// Час закінчення access-токена (секунди з епохи) з його payload
+function tokenExpiry(token) {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return payload.exp || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Живий access-токен для WebSocket: якщо поточний закінчується протягом
+ * 30 секунд (або його немає) — спершу оновлює через refresh-cookie.
+ * Раніше сокет перепідключався з простроченим токеном і замовкав назавжди.
+ */
+export async function getFreshAccessToken() {
+  const now = Date.now() / 1000;
+  if (accessToken && tokenExpiry(accessToken) - now > 30) return accessToken;
+  try {
+    return await refreshAccessToken();
+  } catch {
+    return null;
+  }
+}
+
 export async function tryRestoreSession() {
   try {
     await refreshAccessToken();

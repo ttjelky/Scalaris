@@ -5,10 +5,29 @@ from django.core.exceptions import ValidationError
 
 
 class User(AbstractUser):
+    class PhoneVisibility(models.TextChoices):
+        EVERYONE = 'everyone', 'Усім'
+        FRIENDS = 'friends', 'Лише друзям'
+        NOBODY = 'nobody', 'Нікому'
+
+    class LocationPrecision(models.TextChoices):
+        EXACT = 'exact', 'Точна'
+        APPROXIMATE = 'approximate', 'Приблизна для не-друзів'
+
     avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)
     bio = models.CharField(max_length=280, blank=True)
     phone = models.CharField(max_length=32, blank=True, default='')
     is_visible_on_map = models.BooleanField(default=True)
+    # Приватність: телефон за замовчуванням бачать лише друзі, а незнайомці
+    # бачать позицію з точністю ~200 м
+    phone_visibility = models.CharField(
+        max_length=10, choices=PhoneVisibility.choices, default=PhoneVisibility.FRIENDS,
+    )
+    location_precision = models.CharField(
+        max_length=12, choices=LocationPrecision.choices, default=LocationPrecision.APPROXIMATE,
+    )
+    # «Сховатися на час»: до цього моменту користувача немає на карті
+    hidden_until = models.DateTimeField(null=True, blank=True)
     discord_id = models.CharField(max_length=32, unique=True, blank=True, null=True)
     discord_username = models.CharField(max_length=64, blank=True)
 
@@ -16,6 +35,24 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.username
+
+    @property
+    def is_hidden_now(self):
+        if not self.is_visible_on_map:
+            return True
+        return bool(self.hidden_until and self.hidden_until > timezone.now())
+
+
+class PushSubscription(models.Model):
+    """Web Push-підписка браузера (одна на пристрій)."""
+    user = models.ForeignKey(User, related_name='push_subscriptions', on_delete=models.CASCADE)
+    endpoint = models.URLField(max_length=500, unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.user} push'
 
 
 class Block(models.Model):

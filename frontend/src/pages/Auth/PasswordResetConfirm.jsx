@@ -5,6 +5,7 @@ import { parseApiError } from '../../utils/apiErrors';
 import AuthLayout from './AuthLayout';
 import form from './Form.module.css';
 
+import { t } from '../../i18n';
 export default function PasswordResetConfirm() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -52,7 +53,7 @@ export default function PasswordResetConfirm() {
     setFieldErrors({});
 
     if (password !== passwordConfirm) {
-      setFieldErrors({ passwordConfirm: 'Паролі не збігаються.' });
+      setFieldErrors({ passwordConfirm: t('Паролі не збігаються.') });
       return;
     }
 
@@ -67,7 +68,7 @@ export default function PasswordResetConfirm() {
       redirectTimer.current = setTimeout(() => navigate('/login'), 2000);
     } catch (err) {
       const { fieldErrors: apiFieldErrors, generalError } = parseApiError(err, {
-        fallback: 'Щось пішло не так. Спробуй ще раз.',
+        fallback: t('Щось пішло не так. Спробуй ще раз.'),
       });
       setFieldErrors(apiFieldErrors);
       // Помилки про недійсний/використаний токен приходять як `detail`
@@ -84,14 +85,14 @@ export default function PasswordResetConfirm() {
   if (success) {
     return (
       <AuthLayout
-        eyebrow="Успіх"
-        title="Пароль змінено"
-        subtitle="Твій пароль успішно змінено. Тебе буде перенаправлено на сторінку входу."
+        eyebrow={t('Успіх')}
+        title={t('Пароль змінено')}
+        subtitle={t('Твій пароль успішно змінено. Тебе буде перенаправлено на сторінку входу.')}
         footer={
           <span>
-            Хочеш повернутись назад?{' '}
+            {t('Хочеш повернутись назад?')}{' '}
             <Link to="/login" className={form.link}>
-              Увійти зараз
+              {t('Увійти зараз')}
             </Link>
           </span>
         }
@@ -103,15 +104,15 @@ export default function PasswordResetConfirm() {
 
   return (
     <AuthLayout
-      eyebrow="Встановлення паролю"
-      title="Новий пароль"
-      subtitle="Введи новий пароль для свого акаунту."
+      eyebrow={t('Встановлення паролю')}
+      title={t('Новий пароль')}
+      subtitle={t('Введи новий пароль для свого акаунту.')}
       pending={pending}
       footer={
         <span>
-          Згадав старий?{' '}
+          {t('Згадав старий?')}{' '}
           <Link to="/login" className={form.link}>
-            Увійти
+            {t('Увійти')}
           </Link>
         </span>
       }
@@ -121,8 +122,8 @@ export default function PasswordResetConfirm() {
           <p className={form.formError} role="alert">
             {error}
             {' '}
-            <Link to="/forgot-password" className={form.link} style={{ fontSize: 'inherit' }}>
-              Запросити нове посилання
+            <Link to="/forgot-password" className={form.link}>
+              {t('Запросити нове посилання')}
             </Link>
           </p>
         )}
@@ -134,7 +135,7 @@ export default function PasswordResetConfirm() {
               className={`${form.input} ${fieldErrors.token ? form.inputError : ''}`}
               type="text"
               name="token"
-              placeholder="Вставь токен зі свого email"
+              placeholder={t('Вставь токен зі свого email')}
               value={token}
               onChange={onTokenChange}
               required
@@ -144,7 +145,7 @@ export default function PasswordResetConfirm() {
         )}
 
         <label className={form.field}>
-          <span className={form.label}>Новий пароль</span>
+          <span className={form.label}>{t('Новий пароль')}</span>
           <input
             className={`${form.input} ${fieldErrors.password ? form.inputError : ''}`}
             type="password"
@@ -159,7 +160,7 @@ export default function PasswordResetConfirm() {
         </label>
 
         <label className={form.field}>
-          <span className={form.label}>Повтори пароль</span>
+          <span className={form.label}>{t('Повтори пароль')}</span>
           <input
             className={`${form.input} ${fieldErrors.passwordConfirm ? form.inputError : ''}`}
             type="password"
@@ -176,7 +177,7 @@ export default function PasswordResetConfirm() {
         </label>
 
         <button className={form.submit} type="submit" disabled={pending}>
-          {pending ? 'Змінюємо…' : 'Встановити новий пароль'}
+          {pending ? t('Змінюємо…') : t('Встановити новий пароль')}
         </button>
       </form>
     </AuthLayout>

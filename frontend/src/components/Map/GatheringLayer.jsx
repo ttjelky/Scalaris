@@ -4,15 +4,22 @@ import { gatheringIcon } from './icons';
 import useOsrmRoute from './useOsrmRoute';
 import './GatheringLayer.module.css';
 
+import { t } from '../../i18n';
+// Колір кола задає CSS (.map-zone в icons.module.css) від токена --accent —
+// тут лише запасний, на випадок якщо стилі ще не підвантажились
 const ZONE_PATH_OPTIONS = {
-  color: '#c6ff3d',
-  fillColor: '#c6ff3d',
-  fillOpacity: 0.15,
+  color: '#c6f135',
+  fillColor: '#c6f135',
+  fillOpacity: 0.18,
   weight: 2,
+  className: 'map-zone',
 };
 
+// Колір маршруту — від --ink через CSS (.map-route), щоб у темній темі лінія
+// ставала світлою
 const ROUTE_PATH_OPTIONS = {
-  color: '#0b0b0c',
+  color: '#121212',
+  className: 'map-route',
   weight: 4,
   opacity: 0.8,
   lineCap: 'round',
@@ -40,7 +47,7 @@ export default function GatheringLayer({ gathering, position }) {
       ) : (
         <Marker position={gathering.point} icon={gatheringIcon}>
           <Tooltip permanent direction="top" offset={[0, -16]} className="map-gathering-label">
-            {gathering.title || 'Збір'}
+            {gathering.title || t('Збір')}
           </Tooltip>
         </Marker>
       )}

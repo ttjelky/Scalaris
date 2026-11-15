@@ -1,76 +1,160 @@
+/* ── Токени Scalaris ─────────────────────────────────────────────────────
+   Одне джерело правди для кольорів, форми й руху. Компоненти посилаються
+   лише на ці змінні — власних hex-значень, радіусів чи кривих не заводимо. */
+
 :root {
-  /* Color */
-  --color-bg: #ffffff;
-  --color-surface: #f5f5f3;
-  --color-ink: #111111;
-  --color-ink-soft: #6e6e6e;
-  --color-accent: #c6ff3e; 
-  --color-volt: #eaff6e; 
-  --color-line: #e7e7e4;
-  --color-danger: #e0311c;
+  /* Бренд: лайм — акцент Scalaris (моя позиція на карті, «наживо», лічильники).
+     Головна дія — НЕ лайм, а чорна пігулка (--btn-bg). */
+  --accent: #c6f135;
+  --on-accent: #121212;
+  /* бліда лаймова плитка — обраний пункт меню, «прийнято», пройдений чекпоінт */
+  --accent-soft: color-mix(in srgb, var(--accent) 30%, var(--card));
 
-  /* Type */
-  --font-display: 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
-  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Пастелі: плями фону та плитки категорій. Текст на них — завжди темний (--on-pastel) */
+  --lime: #e3f5a6;
+  --sky: #c2effd;
+  --peach: #feedd5;
+  --lilac: #d4d5ec;
+  --pink: #f4c1cf;
+  --on-pastel: #121212;
 
-  /* Shape */
-  --radius-pill: 999px;
-  --radius-md: 16px;
-  --radius-sm: 10px;
+  /* Кожна активність має свій тон — так їх розрізняють на пігулках і в шапці аркуша */
+  --tone-gathering: var(--lime);
+  --tone-cross: var(--sky);
+  --tone-zone: var(--lilac);
+  --tone-quest: var(--peach);
 
-  /* Motion */
-  --ease-track: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Чорнило й папір. --bg — фон сторінок; --card — картки, аркуші, діалоги;
+     --soft — виділений рядок і м'яка плитка */
+  --ink: #121212;
+  --muted: rgba(18, 18, 18, 0.58);
+  --faint: rgba(18, 18, 18, 0.38);
+  --bg: #ececec;
+  --card: #ffffff;
+  --soft: #f2f2f3;
+  /* --line — межа полів; --line-soft — тонкий розділювач між рядками */
+  --line: rgba(18, 18, 18, 0.12);
+  --line-soft: color-mix(in srgb, var(--ink) 8%, transparent);
+
+  /* Підкладка кнопок і рядків на картці: звичайна, при наведенні, натиснута/обрана */
+  --control: color-mix(in srgb, var(--ink) 5%, var(--card));
+  --hover: color-mix(in srgb, var(--ink) 4%, var(--card));
+  --control-active: color-mix(in srgb, var(--ink) 12%, var(--card));
+
+  /* Головна кнопка — чорна; у темній темі — біла */
+  --btn-bg: #121212;
+  --btn-text: #ffffff;
+  --focus: #7f80ac;
+
+  /* Змістові кольори — приглушені: так / ризик / інфо / помилка */
+  --success: #17895a;
+  --warning: #b7791f;
+  --info: #4f63d8;
+  --danger: #c93a62;
+  /* бліді підкладки під змістові пігулки й кнопки «вийти» / «заблокувати» */
+  --danger-soft: color-mix(in srgb, var(--danger) 10%, var(--card));
+  --success-soft: color-mix(in srgb, var(--success) 12%, var(--card));
+
+  /* Скло — один матеріал на проєкт. Над картою щільніше, ніж у Vector (0.72
+     замість 0.55): дрібні підписи вулиць під ним інакше читаються крізь текст */
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-blur: blur(14px);
+  --glass-border: 1px solid rgba(255, 255, 255, 0.6);
+  --glass-shadow: 0 8px 24px rgba(31, 35, 40, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+
+  /* Шрифти */
+  --font: 'DM Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Розміри шрифту (rem): 0.6875 · 0.75 · 0.8125 · 0.875 · 0.9375 · 1 · 1.125 ·
+     1.25 · 1.5 · 1.75 · 2.125 — нових між ними не заводимо */
+
+  /* Радіуси — лише ці сім:
+     xs — значки й позначки; sm — кнопки-іконки, малі поля; md — поля вводу,
+     рядки списків; lg — вкладені картки, мапа-прев'ю; xl — картки, аркуші,
+     діалоги; 2xl — великі рамки; pill — кнопки, чипи, острівці на карті */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-xl: 28px;
+  --r-2xl: 40px;
+  --r-pill: 999px;
+
+  /* Тіні — від найменшої: sm — острівці на карті й меню; md — картки над фоном;
+     lg — діалоги; xl — нижній аркуш над картою */
+  --shadow-sm: 0 4px 16px rgba(18, 18, 18, 0.1);
+  --shadow-md: 0 10px 30px rgba(18, 18, 18, 0.08);
+  --shadow-lg: 0 16px 40px -12px rgba(18, 18, 18, 0.28);
+  --shadow-xl: 0 30px 80px -40px rgba(30, 20, 60, 0.35), 0 12px 30px -18px rgba(30, 20, 60, 0.2);
+
+  /* Криві руху — лише ці п'ять:
+     out — поява й розгортання; standard — дрібні реакції на наведення;
+     in-out — згортання й переміщення; spring — аркуші й панелі;
+     pop — «желейне» повернення після натискання і відскок значків */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Натискання по всьому застосунку: елемент «втискається» і пружно повертається.
+     Окрема властивість scale не конфліктує з transform самих елементів.
+     Компоненти зі своїм transition дописують у нього var(--press). */
+  --press-scale: 0.94;
+  --press: scale 0.34s var(--ease-pop);
+
+  /* Шари (z-index) — від нижнього. Leaflet сам займає 400–1000, тож наші
+     острівці над картою стоять вище за його панелі й контроли */
+  --z-sheet: 1100;
+  --z-sticky: 1200;
+  --z-dropdown: 1300;
+  --z-scrim: 1050;
+  --z-overlay: 1400;
+  --z-popover: 1500;
+  --z-toast: 1600;
+
+  /* Поля сторінки й відступ плаваючих карток від країв екрана */
+  --page-gutter: clamp(16px, 4vw, 40px);
+  --edge: 14px;
+  --edge-top: max(var(--edge), env(safe-area-inset-top));
+  --edge-bottom: max(var(--edge), env(safe-area-inset-bottom));
+
+  --blob-opacity: 0.32;
+
+  /* Брейкпоінти (у @media змінні не працюють — пишемо числа):
+     вузький телефон 480 · телефон до 768 (там острівці стають колонкою) · ноутбук 1100 */
+  color-scheme: light;
 }
 
-* {
-  box-sizing: border-box;
-}
-
-html, body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  background: var(--color-bg);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
-}
-
-#root {
-  height: 100%;
-}
-
-.auth-loading-screen {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  color: #f3f4f6;
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-}
-
-.auth-loading-screen__spinner {
-  width: 2rem;
-  height: 2rem;
-  border: 3px solid rgba(255, 255, 255, 0.2);
-  border-top-color: #38bdf8;
-  border-radius: 999px;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+:root[data-theme='dark'] {
+  --ink: #f4f4f4;
+  --muted: rgba(244, 244, 244, 0.6);
+  --faint: rgba(244, 244, 244, 0.38);
+  --bg: #121212;
+  --card: #232327;
+  --soft: #2b2b31;
+  --line: rgba(244, 244, 244, 0.14);
+  --control: color-mix(in srgb, var(--ink) 10%, var(--card));
+  --hover: color-mix(in srgb, var(--ink) 7%, var(--card));
+  --control-active: color-mix(in srgb, var(--ink) 22%, var(--card));
+  --accent-soft: color-mix(in srgb, var(--accent) 22%, var(--card));
+  --btn-bg: #f4f4f4;
+  --btn-text: #121212;
+  --focus: #c2effd;
+  --success: #5fd09a;
+  --warning: #f2b25c;
+  --info: #9aa9ff;
+  --danger: #ff8fab;
+  --danger-soft: color-mix(in srgb, var(--danger) 14%, var(--card));
+  --success-soft: color-mix(in srgb, var(--success) 16%, var(--card));
+  --glass-bg: rgba(35, 35, 39, 0.74);
+  --glass-border: 1px solid rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+  --shadow-xl: 0 30px 80px -40px rgba(0, 0, 0, 0.8), 0 12px 30px -18px rgba(0, 0, 0, 0.6);
+  --blob-opacity: 0.12;
+  color-scheme: dark;
 }

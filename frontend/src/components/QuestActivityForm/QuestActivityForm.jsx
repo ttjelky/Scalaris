@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import api from '../../api/axios';
 import { getFriends } from '../../api/friends';
-import styles from './QuestActivityForm.module.css';
+// Усі чотири форми активностей мають один вигляд — стилі спільні
+import styles from '../../styles/sheetForm.module.css';
+import { mapActivityErrors } from '../../utils/formErrors';
 
+import { t } from '../../i18n';
 function ErrorIcon() {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style={{ flexShrink: 0 }}>
@@ -49,9 +52,9 @@ export default function QuestActivityForm({ initialPosition, nearbyUsers = [], o
 
   const validate = () => {
     const errs = {};
-    if (selectedParticipants.length < 1) errs.participants = 'Обери хоча б одного учасника.';
-    if (selectedParticipants.length > 8) errs.participants = 'Максимум 8 учасників.';
-    if (durationMinutes < 1) errs.duration = 'Мінімальна тривалість — 1 хвилина.';
+    if (selectedParticipants.length < 1) errs.participants = t('Обери хоча б одного учасника.');
+    if (selectedParticipants.length > 8) errs.participants = t('Максимум 8 учасників.');
+    if (durationMinutes < 1) errs.duration = t('Мінімальна тривалість — 1 хвилина.');
     setClientErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -64,7 +67,7 @@ export default function QuestActivityForm({ initialPosition, nearbyUsers = [], o
     setSubmitting(true);
     try {
       const body = {
-        title: 'Квест',
+        title: t('Квест'),
         category: 'quest',
         started_at: new Date().toISOString(),
         participant_ids: selectedParticipants,
@@ -76,11 +79,10 @@ export default function QuestActivityForm({ initialPosition, nearbyUsers = [], o
       const { data } = await api.post('/activities/', body);
       if (onCreated) onCreated(data);
     } catch (err) {
-      if (err?.response?.data) {
-        setErrors(err.response.data);
-      } else {
-        setErrors({ non_field_errors: ['Неочікувана помилка. Спробуйте пізніше.'] });
-      }
+      // помилки — під свої поля; решта — одним рядком над кнопками
+      const { fields, general } = mapActivityErrors(err);
+      setClientErrors((prev) => ({ ...prev, ...fields }));
+      setErrors(general);
     } finally {
       setSubmitting(false);
     }
@@ -94,11 +96,11 @@ export default function QuestActivityForm({ initialPosition, nearbyUsers = [], o
             <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
           </svg>
         </div>
-        <p className={styles.questDesc}>Хто пройде найбільше кілометрів за відведений час — той переміг!</p>
+        <p className={styles.questDesc}>{t('Хто пройде найбільше кілометрів за відведений час — той переміг!')}</p>
       </div>
 
       <div className={styles.field}>
-        <label>Тривалість (хв)</label>
+        <label>{t('Тривалість')}</label>
         <div className={styles.durationRow}>
           {[5, 10, 15, 30, 60].map((m) => (
             <button
@@ -107,7 +109,7 @@ export default function QuestActivityForm({ initialPosition, nearbyUsers = [], o
               className={`${styles.durationPill} ${durationMinutes === m ? styles.durationPillActive : ''}`}
               onClick={() => setDurationMinutes(m)}
             >
-              {m >= 60 ? `${m / 60}год` : `${m}хв`}
+              {m >= 60 ? t('{n} год', { n: m / 60 }) : t('{n} хв', { n: m })}
             </button>
           ))}
         </div>
@@ -115,29 +117,30 @@ export default function QuestActivityForm({ initialPosition, nearbyUsers = [], o
       </div>
 
       <div className={styles.field}>
-        <label>Учасники (1–8)</label>
+        <label>{t('Учасники')}</label>
+        <p className={styles.hint}>{t('Від 1 до 8 — друзі або люди поруч.')}</p>
         <div className={styles.filterToggle}>
           <button
             type="button"
             className={`${styles.filterBtn} ${participantFilter === 'all' ? styles.filterBtnActive : ''}`}
             onClick={() => setParticipantFilter('all')}
           >
-            Усі
+            {t('Усі')}
           </button>
           <button
             type="button"
             className={`${styles.filterBtn} ${participantFilter === 'friends' ? styles.filterBtnActive : ''}`}
             onClick={() => setParticipantFilter('friends')}
           >
-            Друзі
+            {t('Друзі')}
           </button>
         </div>
         <div className={styles.participantsList}>
           {displayedUsers.length === 0 && (
             <div className={styles.empty}>
               {participantFilter === 'friends'
-                ? 'Немає друзів поруч'
-                : 'Немає доступних користувачів поруч'}
+                ? t('Немає друзів поруч')
+                : t('Немає доступних користувачів поруч')}
             </div>
           )}
           {displayedUsers.map((u) => {
@@ -164,19 +167,13 @@ export default function QuestActivityForm({ initialPosition, nearbyUsers = [], o
       </div>
 
       {errors && (
-        <div className={styles.serverErrors}>
-          {typeof errors === 'string'
-            ? <div>{errors}</div>
-            : Object.entries(errors).map(([k, v]) => (
-                <div key={k}><strong>{k}:</strong> {Array.isArray(v) ? v.join('; ') : typeof v === 'object' ? Object.values(v).join('; ') : String(v)}</div>
-              ))}
-        </div>
+        <div className={styles.serverErrors} role="alert">{errors}</div>
       )}
 
       <div className={styles.actions}>
-        <button type="button" onClick={onCancel} className={styles.cancelBtn}>Скасувати</button>
+        <button type="button" onClick={onCancel} className={styles.cancelBtn}>{t('Скасувати')}</button>
         <button type="submit" className={styles.submitBtn} disabled={submitting}>
-          {submitting ? 'Створюємо…' : 'Почати квест'}
+          {submitting ? t('Створюємо…') : t('Почати квест')}
         </button>
       </div>
     </form>
