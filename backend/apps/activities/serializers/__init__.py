@@ -4,6 +4,9 @@ from .activity import (
     ActivityHistorySerializer,
     ActivityMessageSerializer,
     InviteMoreSerializer,
+    OpenActivitySerializer,
+    system_message,
+    taken_spots,
     CheckpointReadSerializer,
     CheckpointWriteSerializer,
 )

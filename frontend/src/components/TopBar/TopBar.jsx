@@ -21,7 +21,27 @@ export default function TopBar({
   onRecenter,
   onToggleVisibility,
   onToggleFriendsOnly,
+  onOpenFilters,
+  filtersActive = 0,
 }) {
+  const filtersButton = (side) => (
+    <button
+      className={`${styles.recenterButton} ${filtersActive ? styles.friendsFilterButtonActive : ''}`}
+      onClick={onOpenFilters}
+      type="button"
+      aria-label={t('Фільтри карти')}
+      data-tip={t('Фільтри карти')}
+      {...(side ? { 'data-tip-side': side } : {})}
+    >
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="16" cy="7" r="2" stroke="currentColor" strokeWidth="2" />
+        <circle cx="10" cy="17" r="2" stroke="currentColor" strokeWidth="2" />
+      </svg>
+      {filtersActive > 0 && <span className={styles.filterCount}>{filtersActive}</span>}
+    </button>
+  );
+
   return (
     <>
       <header className={styles.topbar}>
@@ -107,6 +127,7 @@ export default function TopBar({
               <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
+          {filtersButton()}
         </div>
 
         <div className={styles.activityPills} role="toolbar" aria-label={t('Створити активність')}>
@@ -180,6 +201,7 @@ export default function TopBar({
             <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
+        {filtersButton('left')}
       </div>
     </>
   );

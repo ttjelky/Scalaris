@@ -31,6 +31,7 @@ export default function useGeoTracking(isAuthenticated) {
   const [position, setPosition] = useState(null);
   const [nearbyUsers, setNearbyUsers] = useState([]);
   const [activeZones, setActiveZones] = useState([]);
+  const [openActivities, setOpenActivities] = useState([]);
   const [hiddenZoneIds, setHiddenZoneIds] = useState(new Set());
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -53,6 +54,14 @@ export default function useGeoTracking(isAuthenticated) {
       setNearbyUsers(Array.isArray(data) ? data : []);
     } catch {
       // лишаємо попередній список, щоб карта не «блимала» порожнечею
+    }
+
+    try {
+      // відкриті активності поруч — до них можна приєднатися з карти
+      const { data } = await api.get('/activities/open/nearby/', { params: { ...params, radius: 10 } });
+      setOpenActivities(Array.isArray(data) ? data : []);
+    } catch {
+      // лишаємо попередні
     }
 
     try {
@@ -159,5 +168,6 @@ export default function useGeoTracking(isAuthenticated) {
     hiddenZoneIds,
     setHiddenZoneIds,
     refreshNearby,
+    openActivities,
   };
 }

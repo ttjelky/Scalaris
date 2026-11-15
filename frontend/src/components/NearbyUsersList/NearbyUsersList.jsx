@@ -4,7 +4,7 @@ import { NEARBY_RADIUS_KM } from '../../pages/Home/hooks/useGeoTracking';
 import { t } from '../../i18n';
 import styles from '../BottomSheet/BottomSheet.module.css';
 
-export default function NearbyUsersList({ nearbyUsersFiltered, friendsOnly, sheetState }) {
+export default function NearbyUsersList({ nearbyUsersFiltered, friendsOnly, sheetState, onCreateOpen, onInviteFriends }) {
   return (
     <>
       <p className={styles.heroText}>
@@ -16,7 +16,21 @@ export default function NearbyUsersList({ nearbyUsersFiltered, friendsOnly, shee
           <div className={styles.emptyState}>
             {friendsOnly
               ? t('Немає друзів поруч. Спробуй вимкнути фільтр.')
-              : t('Поки що нікого поруч немає. Спробуй вийти на вулицю — карта оновиться сама.')}
+              : t('Поки що нікого поруч немає. Почни сам(а) — інші підтягнуться.')}
+            {!friendsOnly && (onCreateOpen || onInviteFriends) && (
+              <div className={styles.coldStart}>
+                {onCreateOpen && (
+                  <button type="button" className={styles.joinBtn} onClick={onCreateOpen}>
+                    {t('Створити відкриту активність')}
+                  </button>
+                )}
+                {onInviteFriends && (
+                  <button type="button" className={styles.inviteBtn} onClick={onInviteFriends}>
+                    {t('Покликати друзів у Scalaris')}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           nearbyUsersFiltered.map((person) => (

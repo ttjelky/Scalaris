@@ -3,6 +3,9 @@ import api from '../../api/axios';
 import { getFriends } from '../../api/friends';
 // Усі чотири форми активностей мають один вигляд — стилі спільні
 import styles from '../../styles/sheetForm.module.css';
+import ActivityOptions from '../ActivityOptions/ActivityOptions';
+import { DEFAULT_OPTIONS, optionsToBody, validateOptions } from '../../lib/activityOptions';
+
 import { mapActivityErrors } from '../../utils/formErrors';
 
 import { t } from '../../i18n';
@@ -18,6 +21,8 @@ function ErrorIcon() {
 
 export default function QuestActivityForm({ initialPosition, nearbyUsers = [], onCancel, onCreated }) {
   const [selectedParticipants, setSelectedParticipants] = useState([]);
+  // назва, коли, де, відкритість — спільний блок ActivityOptions
+  const [options, setOptions] = useState(DEFAULT_OPTIONS);
   const [durationMinutes, setDurationMinutes] = useState(15);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState(null);
@@ -52,8 +57,11 @@ export default function QuestActivityForm({ initialPosition, nearbyUsers = [], o
 
   const validate = () => {
     const errs = {};
-    if (selectedParticipants.length < 1) errs.participants = t('Обери хоча б одного учасника.');
-    if (selectedParticipants.length > 8) errs.participants = t('Максимум 8 учасників.');
+    // відкриту можна створити без запрошень — люди приєднаються самі
+    if (selectedParticipants.length < 1 && !options.isOpen) errs.participants = t('Обери хоча б одного учасника або зроби активність відкритою.');
+    const limit = options.isOpen ? options.maxParticipants : 8;
+    if (selectedParticipants.length > limit) errs.participants = t('Запрошених більше, ніж місць ({n}).', { n: limit });
+    Object.assign(errs, validateOptions(options, t));
     if (durationMinutes < 1) errs.duration = t('Мінімальна тривалість — 1 хвилина.');
     setClientErrors(errs);
     return Object.keys(errs).length === 0;
@@ -67,9 +75,8 @@ export default function QuestActivityForm({ initialPosition, nearbyUsers = [], o
     setSubmitting(true);
     try {
       const body = {
-        title: t('Квест'),
+        ...optionsToBody(options, t('Квест')),
         category: 'quest',
-        started_at: new Date().toISOString(),
         participant_ids: selectedParticipants,
         duration_seconds: durationMinutes * 60,
         latitude: initialPosition?.[0] ?? 0,
@@ -99,6 +106,14 @@ export default function QuestActivityForm({ initialPosition, nearbyUsers = [], o
         <p className={styles.questDesc}>{t('Хто пройде найбільше кілометрів за відведений час — той переміг!')}</p>
       </div>
 
+      <ActivityOptions
+        value={options}
+        onChange={setOptions}
+        errors={clientErrors}
+        titlePlaceholder={t('Квест')}
+        weatherAt={initialPosition}
+      />
+
       <div className={styles.field}>
         <label>{t('Тривалість')}</label>
         <div className={styles.durationRow}>
@@ -118,7 +133,7 @@ export default function QuestActivityForm({ initialPosition, nearbyUsers = [], o
 
       <div className={styles.field}>
         <label>{t('Учасники')}</label>
-        <p className={styles.hint}>{t('Від 1 до 8 — друзі або люди поруч.')}</p>
+        <p className={styles.hint}>{options.isOpen ? t('Можна нікого не кликати — приєднаються самі.') : t('Від 1 до 8 — друзі або люди поруч.')}</p>
         <div className={styles.filterToggle}>
           <button
             type="button"

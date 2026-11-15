@@ -90,4 +90,25 @@ class ReportUserView(APIView):
         serializer = ReportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         Report.objects.create(reporter=request.user, reported=target, **serializer.validated_data)
+        auto_hide_if_needed(target)
         return Response({'detail': 'Дякуємо, скаргу надіслано.'}, status=status.HTTP_201_CREATED)
+
+
+# Скільки різних людей мають поскаржитися за 30 днів, щоб користувача
+# автоматично сховали з карти до перевірки модератором
+AUTO_HIDE_REPORTERS = 3
+
+
+def auto_hide_if_needed(user):
+    from datetime import timedelta
+    from django.utils import timezone
+
+    reporters = (
+        Report.objects.filter(
+            reported=user, status=Report.Status.OPEN,
+            created_at__gte=timezone.now() - timedelta(days=30),
+        ).values('reporter_id').distinct().count()
+    )
+    if reporters >= AUTO_HIDE_REPORTERS and not user.moderation_hidden:
+        user.moderation_hidden = True
+        user.save(update_fields=['moderation_hidden'])

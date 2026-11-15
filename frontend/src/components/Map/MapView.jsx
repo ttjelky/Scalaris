@@ -10,6 +10,7 @@ import GatheringLayer from './GatheringLayer';
 import CheckpointLayer from './CheckpointLayer';
 import ClusterLayer from './ClusterLayer';
 import ProfileMiniCard from './ProfileMiniCard';
+import OpenActivitiesLayer from './OpenActivitiesLayer';
 import { TILE_ATTRIBUTION, TILE_MAX_ZOOM, TILE_URL } from './tiles';
 
 const INITIAL_ZOOM = 14;
@@ -36,7 +37,7 @@ const LABEL_ZOOM_THRESHOLD = 15;
 // `onViewProfile` (optional): called with a person object when someone taps
 // "Перейти в профіль" on the mini profile card opened from a cluster popup.
 // Left to the caller since navigation (route, modal, etc.) is app-specific.
-const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, checkpoints, zones, onZoneClick, className, onViewProfile }, ref) {
+const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, checkpoints, zones, onZoneClick, openActivities, onOpenActivityClick, className, onViewProfile }, ref) {
   const [zoom, setZoom] = useState(INITIAL_ZOOM);
   const showLabels = zoom >= LABEL_ZOOM_THRESHOLD;
   const acceptedIds = gathering?.acceptedIds || [];
@@ -65,6 +66,8 @@ const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, 
         <Marker position={position} icon={ownIcon} />
 
         <ZonesLayer zones={zones} onZoneClick={onZoneClick} />
+
+        <OpenActivitiesLayer activities={openActivities} onSelect={onOpenActivityClick} />
 
         <GatheringLayer gathering={gathering} position={position} />
 

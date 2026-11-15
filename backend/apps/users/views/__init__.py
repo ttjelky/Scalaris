@@ -44,11 +44,13 @@ from .profile import (
     ChangePasswordView,
     DeleteAccountView,
     ExportDataView,
+    FriendSuggestionsView,
     MeView,
     PushConfigView,
     PushSubscribeView,
     UserDetailView,
     UserStatsView,
+    WeeklyLeaderboardView,
 )
 
 __all__ = [
@@ -57,6 +59,8 @@ __all__ = [
     'ChangePasswordView',
     'DeleteAccountView',
     'ExportDataView',
+    'FriendSuggestionsView',
+    'WeeklyLeaderboardView',
     'PushConfigView',
     'PushSubscribeView',
     'UserStatsView',

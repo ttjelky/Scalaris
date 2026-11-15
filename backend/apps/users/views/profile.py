@@ -154,3 +154,60 @@ class PushConfigView(APIView):
         from ..push import push_enabled
 
         return Response({'public_key': settings.VAPID_PUBLIC_KEY if push_enabled() else None})
+
+
+class FriendSuggestionsView(APIView):
+    """GET /api/users/me/suggestions/ — люди, з якими ти вже бував на активностях,
+    але ще не друзі (найчастіші — першими)."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from django.db.models import Count, Q
+        from apps.activities.models import Invitation
+
+        me = request.user
+        rel = relations_for(request)
+        together = Q(
+            Q(activity__creator=me) | Q(activity__invitations__to_user=me),
+            status__in=[Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED, Invitation.Status.LEFT],
+        )
+        exclude = rel.friend_ids | rel.blocking_ids | rel.blocked_by_ids | set(rel.sent) | set(rel.received) | {me.pk}
+        counts = (
+            Invitation.objects.filter(together)
+            .exclude(to_user_id__in=exclude)
+            .values('to_user_id')
+            .annotate(times=Count('activity', distinct=True))
+            .order_by('-times')[:10]
+        )
+        # автори активностей, на яких я був учасником, теж підходять
+        hosts = (
+            Invitation.objects.filter(
+                to_user=me,
+                status__in=[Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED, Invitation.Status.LEFT],
+            )
+            .exclude(activity__creator_id__in=exclude)
+            .values('activity__creator_id')
+            .annotate(times=Count('activity', distinct=True))
+        )
+        times = {row['to_user_id']: row['times'] for row in counts}
+        for row in hosts:
+            uid = row['activity__creator_id']
+            times[uid] = times.get(uid, 0) + row['times']
+
+        users = {u.pk: u for u in User.objects.filter(pk__in=times, is_active=True)}
+        ordered = sorted((uid for uid in times if uid in users), key=lambda uid: -times[uid])[:10]
+        data = []
+        for uid in ordered:
+            item = UserPublicSerializer(users[uid], context={'request': request}).data
+            item['activities_together'] = times[uid]
+            data.append(item)
+        return Response(data)
+
+
+class WeeklyLeaderboardView(APIView):
+    """GET /api/users/me/leaderboard/ — рейтинг тижня серед друзів."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from apps.activities.stats import weekly_leaderboard
+        return Response(weekly_leaderboard(request.user))

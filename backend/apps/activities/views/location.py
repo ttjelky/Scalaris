@@ -64,6 +64,7 @@ class LocationViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets
             Location.objects.filter(
                 user__is_active=True,
                 user__is_visible_on_map=True,
+                user__moderation_hidden=False,
                 updated_at__gte=now - NEARBY_FRESHNESS,
                 point__distance_lte=(point, D(km=radius_km)),
             )
@@ -74,6 +75,9 @@ class LocationViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets
             .annotate(distance=Distance('point', point))
             .order_by('distance')
         )
+
+        locations = list(locations)
+        in_motion = friends_in_motion(rel.friend_ids & {loc.user_id for loc in locations})
 
         data = []
         for loc in locations:
@@ -86,5 +90,27 @@ class LocationViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets
                 'is_approximate': not exact,
                 'distance_m': round(meters) if exact else int(round(meters / 100) * 100),
                 'is_online': loc.is_online(),
+                # «друг зараз на кросі» — лише для друзів
+                'in_activity': in_motion.get(loc.user_id),
             })
         return Response(data)
+
+
+def friends_in_motion(friend_ids):
+    """{user_id: {'category', 'title', 'id', 'is_open'}} — у якій live-активності зараз друг."""
+    from ..models import Activity, Invitation
+
+    if not friend_ids:
+        return {}
+    live = Activity.objects.filter(live_status=Activity.LiveStatus.ACTIVE).exclude(category=Activity.Category.ZONE)
+    result = {}
+    for activity in live.filter(creator_id__in=friend_ids):
+        result[activity.creator_id] = {'id': activity.pk, 'category': activity.category,
+                                       'title': activity.title, 'is_open': activity.is_open}
+    for inv in Invitation.objects.filter(
+        to_user_id__in=friend_ids, activity__in=live,
+        status__in=[Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED],
+    ).select_related('activity'):
+        a = inv.activity
+        result.setdefault(inv.to_user_id, {'id': a.pk, 'category': a.category, 'title': a.title, 'is_open': a.is_open})
+    return result

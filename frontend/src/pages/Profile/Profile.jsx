@@ -11,6 +11,7 @@ import ProfileLoadingScreen from './ProfileLoadingScreen';
 import ProfileErrorScreen from './ProfileErrorScreen';
 import ProfileTopbar from './ProfileTopbar';
 import ProfileStats from './ProfileStats';
+import FriendSuggestions from './FriendSuggestions';
 import ProfileAvatarSection from './ProfileAvatarSection';
 import ProfileEditForm from './ProfileEditForm';
 import ProfileBioText from './ProfileBioText';
@@ -247,6 +248,8 @@ export default function Profile() {
         )}
 
         {isOwnProfile && !editing && <FriendsList />}
+
+        {isOwnProfile && !editing && <FriendSuggestions />}
 
         {isOwnProfile && !editing && (
           <LogoutSection onClick={() => setConfirmingLogout(true)} />

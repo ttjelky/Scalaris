@@ -35,7 +35,7 @@ class UserSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'username', 'email', 'avatar', 'bio', 'phone', 'is_visible_on_map',
             'discord_username', 'phone_visibility', 'location_precision', 'hidden_until',
-            'has_password',
+            'notify_friends_nearby', 'has_password',
         ]
         # email міняється окремим запитом із паролем (ChangeEmailSerializer)
         read_only_fields = ['id', 'discord_username', 'email', 'has_password']

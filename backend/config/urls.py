@@ -1,11 +1,14 @@
 from django.contrib import admin
 from django.urls import path, include
+
+from apps.activities.views import safety_view
 from django.conf import settings
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/users/', include('apps.users.urls')),
     path('api/activities/', include('apps.activities.urls')),
+    path('api/safety/<str:token>/', safety_view, name='safety'),
 ]
 
 if settings.SERVE_MEDIA:

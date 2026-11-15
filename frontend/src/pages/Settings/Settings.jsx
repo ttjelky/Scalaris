@@ -248,6 +248,17 @@ export default function Settings() {
               disabled={!['on', 'off'].includes(pushState)}
             />
           </Row>
+          <Row
+            title={t('Друзі в русі')}
+            hint={t('Повідомляти, коли друг поруч починає активність, — щоб приєднатися.')}
+          >
+            <Switch
+              checked={user?.notify_friends_nearby ?? false}
+              onChange={(v) => patch({ notify_friends_nearby: v })}
+              label={t('Друзі в русі')}
+              disabled={saving}
+            />
+          </Row>
         </section>
 
         {/* ---------- Вигляд ---------- */}

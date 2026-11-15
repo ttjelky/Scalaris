@@ -5,6 +5,9 @@ import api from '../../api/axios';
 import { getFriends } from '../../api/friends';
 // Усі чотири форми активностей мають один вигляд — стилі спільні
 import styles from '../../styles/sheetForm.module.css';
+import ActivityOptions from '../ActivityOptions/ActivityOptions';
+import { DEFAULT_OPTIONS, optionsToBody, validateOptions } from '../../lib/activityOptions';
+
 import { mapActivityErrors } from '../../utils/formErrors';
 
 import { t } from '../../i18n';
@@ -18,12 +21,14 @@ function ErrorIcon() {
   );
 }
 
-export default function ActivityForm({ initialPosition, nearbyUsers = [], onCancel, onCreated }) {
+export default function ActivityForm({ initialPosition, nearbyUsers = [], onCancel, onCreated, initialOpen = false }) {
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
 
   const [selectedParticipants, setSelectedParticipants] = useState([]);
+  // назва, коли, де, відкритість — спільний блок ActivityOptions
+  const [options, setOptions] = useState({ ...DEFAULT_OPTIONS, isOpen: initialOpen });
   const [latLng, setLatLng] = useState(initialPosition || null);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState(null);
@@ -115,8 +120,11 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
 
   const validate = () => {
     const errs = {};
-    if (selectedParticipants.length < 1) errs.participants = t('Обери хоча б одного учасника.');
-    if (selectedParticipants.length > 8) errs.participants = t('Максимум 8 учасників.');
+    // відкриту можна створити без запрошень — люди приєднаються самі
+    if (selectedParticipants.length < 1 && !options.isOpen) errs.participants = t('Обери хоча б одного учасника або зроби активність відкритою.');
+    const limit = options.isOpen ? options.maxParticipants : 8;
+    if (selectedParticipants.length > limit) errs.participants = t('Запрошених більше, ніж місць ({n}).', { n: limit });
+    Object.assign(errs, validateOptions(options, t));
     if (!latLng) errs.location = t('Постав мітку на карті.');
     setClientErrors(errs);
     return Object.keys(errs).length === 0;
@@ -152,11 +160,10 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
     setSubmitting(true);
     try {
       const body = {
-        title: t('Збір'),
+        ...optionsToBody(options, t('Збір')),
         category: 'gathering',
         latitude: latLng[0],
         longitude: latLng[1],
-        started_at: new Date().toISOString(),
         participant_ids: selectedParticipants,
         geofence_radius_m: 50,
       };
@@ -196,9 +203,19 @@ export default function ActivityForm({ initialPosition, nearbyUsers = [], onCanc
         {clientErrors.location && <div className={styles.fieldError}><ErrorIcon />{clientErrors.location}</div>}
       </div>
 
+      <ActivityOptions
+        value={options}
+        onChange={setOptions}
+        errors={clientErrors}
+        showPlace
+        titlePlaceholder={t('Збір')}
+        weatherAt={latLng}
+      />
+
+
       <div className={styles.field}>
         <label>{t('Учасники')}</label>
-        <p className={styles.hint}>{t('Від 1 до 8 — друзі або люди поруч.')}</p>
+        <p className={styles.hint}>{options.isOpen ? t('Можна нікого не кликати — приєднаються самі.') : t('Від 1 до 8 — друзі або люди поруч.')}</p>
         <div className={styles.filterToggle}>
           <button
             type="button"

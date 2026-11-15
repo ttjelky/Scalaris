@@ -20,6 +20,10 @@ const Notifications = lazy(() => import('./pages/Notifications/Notifications'));
 const Settings = lazy(() => import('./pages/Settings/Settings'));
 const History = lazy(() => import('./pages/History/History'));
 const DiscordCallback = lazy(() => import('./pages/OAuth/DiscordCallback'));
+const Results = lazy(() => import('./pages/Results/Results'));
+const Leaderboard = lazy(() => import('./pages/Leaderboard/Leaderboard'));
+const Join = lazy(() => import('./pages/Join/Join'));
+const Safe = lazy(() => import('./pages/Safe/Safe'));
 
 // Поки вантажиться сторінка — та сама доріжка, що й скрізь (з'являється
 // лише після 250 мс, тож швидкі переходи не блимають)
@@ -58,6 +62,8 @@ function App() {
               <Route path="/blocked-users" element={<BlockedUsers />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/history" element={<History />} />
+              <Route path="/results/:id" element={<Results />} />
+              <Route path="/leaderboard" element={<Leaderboard />} />
             </Route>
 
             {/* Колбек Discord — поза обома гвардами: сюди повертається і анонімний
@@ -65,6 +71,10 @@ function App() {
                 під ProtectedRoute, і анонімного користувача перекидало на /login,
                 а код авторизації губився. */}
             <Route path="/oauth/discord/callback" element={<DiscordCallback />} />
+
+            {/* Запрошення посиланням і сторінка безпеки — доступні без гвардів */}
+            <Route path="/join/:code" element={<Join />} />
+            <Route path="/safe/:token" element={<Safe />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -18,7 +18,7 @@ import { t } from '../../../i18n';
  *   setHideNonParticipants: Function,
  * }} params
  */
-export default function useOngoingActivity({ user, position, setSheetState, setHideNonParticipants, onNotice }) {
+export default function useOngoingActivity({ user, position, setSheetState, setHideNonParticipants, onNotice, onEnded }) {
   const [ongoingActivity, setOngoingActivity] = useState(null);
   const [leaving, setLeaving] = useState(false);
   const ongoingElapsed = useElapsedTime(ongoingActivity?.activated_at || ongoingActivity?.started_at);
@@ -54,6 +54,7 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
       if (cancelled) return;
       if (!data || data.id !== ongoingActivity?.id) {
         onNotice?.(t('Час вийшов — активність завершено'));
+        if (ongoingActivity) onEnded?.(ongoingActivity, 'completed');
         setOngoingActivity(data || null);
         setSheetState('collapsed');
       }
@@ -78,6 +79,7 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
 
   useEffect(() => {
     if (wsCancelled && ongoingActivity) {
+      onEnded?.(ongoingActivity, endReason);
       onNotice?.(
         endReason === 'completed'
           ? t('Активність завершено — усі на місці!')
@@ -97,7 +99,13 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
   }, [position, ongoingActivity]);
 
   const ongoingParticipantsCount = useMemo(
-    () => (ongoingActivity?.participants || []).length,
+    // організатор теж учасник — так само, як у списку на панелі
+    () => {
+      const list = ongoingActivity?.participants || [];
+      const creatorId = ongoingActivity?.creator?.id;
+      const withCreator = creatorId && !list.some((p) => p.id === creatorId);
+      return list.length + (withCreator ? 1 : 0);
+    },
     [ongoingActivity]
   );
 

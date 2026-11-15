@@ -7,7 +7,18 @@ import styles from './ActivityChat.module.css';
  * Чат учасників активності. Історія — REST (останні 50), нові повідомлення —
  * з сокета активності (incoming), відправка — POST.
  */
-export default function ActivityChat({ activityId, currentUser, incoming = [], readOnly }) {
+// Службові рядки сервер пише українською — перекладаємо відомі шаблони
+function systemText(text) {
+  let m = text.match(/^(.+) приєднується$/);
+  if (m) return t('{name} приєднується', { name: m[1] });
+  m = text.match(/^(.+) запізнюється на (\d+) хв$/);
+  if (m) return t('{name} запізнюється на {n} хв', { name: m[1], n: m[2] });
+  return text;
+}
+
+const QUICK_REPLIES = ['Я на місці', 'Запізнююсь 5 хв', 'Де ви?', 'Вже йду'];
+
+export default function ActivityChat({ activityId, currentUser, incoming = [], readOnly, position }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
@@ -37,21 +48,31 @@ export default function ActivityChat({ activityId, currentUser, incoming = [], r
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
+  const post = async (payload) => {
+    setSending(true);
+    setError('');
+    try {
+      const { data } = await api.post(`/activities/${activityId}/messages/`, payload);
+      setHistory((prev) => [...prev, data]);
+      return true;
+    } catch {
+      setError(t('Повідомлення не надіслано. Спробуй ще раз.'));
+      return false;
+    } finally {
+      setSending(false);
+    }
+  };
+
   const send = async (e) => {
     e.preventDefault();
     const value = text.trim();
     if (!value || sending) return;
-    setSending(true);
-    setError('');
-    try {
-      const { data } = await api.post(`/activities/${activityId}/messages/`, { text: value });
-      setHistory((prev) => [...prev, data]);
-      setText('');
-    } catch {
-      setError(t('Повідомлення не надіслано. Спробуй ще раз.'));
-    } finally {
-      setSending(false);
-    }
+    if (await post({ text: value })) setText('');
+  };
+
+  const sendLocation = () => {
+    if (!position || sending) return;
+    post({ kind: 'location', latitude: position[0], longitude: position[1], text: '' });
   };
 
   const time = (iso) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
@@ -65,11 +86,25 @@ export default function ActivityChat({ activityId, currentUser, incoming = [], r
           <p className={styles.hint}>{t('Поки тихо. Напиши, де ти — так легше знайтися.')}</p>
         ) : (
           messages.map((m) => {
+            if (m.kind === 'system') {
+              return <p key={m.id} className={styles.system}>{systemText(m.text)} · {time(m.created_at)}</p>;
+            }
             const mine = m.author?.id === currentUser?.id;
             return (
               <div key={m.id} className={`${styles.message} ${mine ? styles.mine : ''}`}>
                 {!mine && <span className={styles.author}>{m.author?.username}</span>}
-                <span className={styles.bubble}>{m.text}</span>
+                {m.kind === 'location' ? (
+                  <a
+                    className={`${styles.bubble} ${styles.locationBubble}`}
+                    href={`https://www.openstreetmap.org/?mlat=${m.latitude}&mlon=${m.longitude}#map=18/${m.latitude}/${m.longitude}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    📍 {t('Моя точка на карті')}
+                  </a>
+                ) : (
+                  <span className={styles.bubble}>{m.text}</span>
+                )}
                 <span className={styles.time}>{time(m.created_at)}</span>
               </div>
             );
@@ -82,6 +117,19 @@ export default function ActivityChat({ activityId, currentUser, incoming = [], r
       {readOnly ? (
         <p className={styles.hint}>{t('Активність завершилась — чат лише для читання.')}</p>
       ) : (
+        <>
+        <div className={styles.quick} aria-label={t('Швидкі відповіді')}>
+          {QUICK_REPLIES.map((q) => (
+            <button key={q} type="button" className={styles.quickReply} onClick={() => post({ text: t(q) })} disabled={sending}>
+              {t(q)}
+            </button>
+          ))}
+          {position && (
+            <button type="button" className={styles.quickReply} onClick={sendLocation} disabled={sending}>
+              📍 {t('Моя точка')}
+            </button>
+          )}
+        </div>
         <form className={styles.form} onSubmit={send}>
           <input
             className={styles.input}
@@ -97,6 +145,7 @@ export default function ActivityChat({ activityId, currentUser, incoming = [], r
             </svg>
           </button>
         </form>
+        </>
       )}
     </div>
   );

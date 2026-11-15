@@ -1,7 +1,66 @@
-"""Статистика для профілю: скільки разів виходив, кілометри, перемоги."""
-from django.db.models import Count, Max, Q, Sum
+"""Статистика для профілю: скільки разів виходив, кілометри, перемоги,
+досвід і рівень, серія тижнів поспіль і досягнення."""
+from datetime import timedelta
+from math import floor, sqrt
+from zoneinfo import ZoneInfo
 
-from .models import Activity, Invitation
+from django.db.models import Count, Max, Q, Sum
+from django.utils import timezone
+
+from .models import Activity, Invitation, Kudos
+
+KYIV = ZoneInfo('Europe/Kyiv')
+PARTICIPATED = [Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED, Invitation.Status.LEFT]
+
+
+def _participated_finished(user):
+    """Завершені активності, де людина була автором або учасником."""
+    return Activity.objects.filter(
+        Q(creator=user) | Q(invitations__to_user=user, invitations__status__in=PARTICIPATED),
+        live_status=Activity.LiveStatus.COMPLETED,
+    ).exclude(category=Activity.Category.ZONE).distinct()
+
+
+def week_start(now=None):
+    """Понеділок 00:00 за Києвом — початок поточного тижня."""
+    local = (now or timezone.now()).astimezone(KYIV)
+    monday = (local - timedelta(days=local.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    return monday
+
+
+def streak_weeks(user, now=None):
+    """Скільки тижнів поспіль (до цього або минулого) людина завершувала хоч одну активність."""
+    weeks = set()
+    for started in _participated_finished(user).values_list('started_at', flat=True):
+        local = started.astimezone(KYIV)
+        weeks.add((local - timedelta(days=local.weekday())).date())
+    current = week_start(now).date()
+    if current not in weeks:
+        current -= timedelta(days=7)  # цього тижня ще не встиг — серія не згоріла
+    streak = 0
+    while current in weeks:
+        streak += 1
+        current -= timedelta(days=7)
+    return streak
+
+
+def level_for(xp):
+    level = floor(sqrt(xp / 100)) + 1
+    return level, (level - 1) ** 2 * 100, level ** 2 * 100
+
+
+BADGES = [
+    # (id, назва, опис, умова)
+    ('first_gathering', 'Перший збір', 'Дійти до точки збору', lambda s: s['gatherings_arrived'] >= 1),
+    ('first_cross', 'Перший крос', 'Пройти всі чекпоінти кросу', lambda s: s['crosses_finished'] >= 1),
+    ('quest_10km', '10 км', 'Набрати 10 км у квестах', lambda s: s['quest_km'] >= 10),
+    ('quest_win', 'Переможець', 'Виграти квест', lambda s: s['quest_wins'] >= 1),
+    ('early_bird', 'Ранній птах', 'Активність до 8:00', lambda s: s['early_starts'] >= 1),
+    ('host_5', 'Організатор', 'Провести 5 активностей', lambda s: s['hosted_finished'] >= 5),
+    ('streak_4', 'Місяць у русі', '4 тижні поспіль', lambda s: s['streak_weeks'] >= 4),
+    ('social_5', 'Своя компанія', '5 друзів', lambda s: s['friends'] >= 5),
+    ('kudos_10', 'Душа компанії', 'Отримати 10 подяк', lambda s: s['kudos_received'] >= 10),
+]
 
 
 def user_stats(user):
@@ -21,7 +80,12 @@ def user_stats(user):
     # перемога в квесті: найбільше метрів серед ≥2 учасників завершеного квесту
     quest_wins = 0
     finished_quests = (
-        Activity.objects.filter(category=Activity.Category.QUEST, live_status=finished, invitations__to_user=user)
+        # фільтр по учаснику — через підзапит: інакше JOIN обріже annotate
+        # до одного запрошення самого користувача і n завжди буде 1
+        Activity.objects.filter(
+            category=Activity.Category.QUEST, live_status=finished,
+            pk__in=Invitation.objects.filter(to_user=user).values('activity_id'),
+        )
         .annotate(n=Count('invitations'), best=Max('invitations__distance_m'))
         .filter(n__gte=2)
     )
@@ -38,7 +102,11 @@ def user_stats(user):
         if inv.total and inv.passed >= inv.total:
             crosses_finished += 1
 
-    return {
+    finished_qs = _participated_finished(user)
+    early = sum(1 for d in finished_qs.values_list('started_at', flat=True) if d.astimezone(KYIV).hour < 8)
+    kudos_received = Kudos.objects.filter(to_user=user).count()
+
+    stats = {
         'activities_created': created.count(),
         'activities_joined': joined.count(),
         'activities_finished': Activity.objects.filter(
@@ -52,4 +120,55 @@ def user_stats(user):
         'history_total': Activity.objects.filter(
             Q(creator=user) | Q(invitations__to_user=user), live_status__in=done,
         ).exclude(category=Activity.Category.ZONE).distinct().count(),
+        'hosted_finished': created.filter(live_status=finished).count(),
+        'early_starts': early,
+        'kudos_received': kudos_received,
+        'streak_weeks': streak_weeks(user),
     }
+
+    # досвід: участь, прибуття, фініш кросу, кілометри, перемоги, подяки
+    xp = (
+        stats['activities_finished'] * 50
+        + stats['gatherings_arrived'] * 20
+        + stats['crosses_finished'] * 100
+        + int(stats['quest_km'] * 10)
+        + stats['quest_wins'] * 30
+        + kudos_received * 5
+    )
+    level, level_from, level_to = level_for(xp)
+    stats.update({
+        'xp': xp,
+        'level': level,
+        'level_from': level_from,
+        'level_to': level_to,
+        'badges': [
+            {'id': bid, 'title': title, 'description': desc, 'earned': bool(cond(stats))}
+            for bid, title, desc, cond in BADGES
+        ],
+    })
+    return stats
+
+
+def weekly_leaderboard(user, now=None):
+    """Рейтинг тижня серед друзів (і мене): активності й кілометри з понеділка."""
+    since = week_start(now)
+    people = list(user.friends.all()) + [user]
+    rows = []
+    for person in people:
+        finished = _participated_finished(person).filter(started_at__gte=since).count()
+        km = (Invitation.objects.filter(
+            to_user=person, activity__category=Activity.Category.QUEST, activity__started_at__gte=since,
+        ).aggregate(total=Sum('distance_m'))['total'] or 0) / 1000
+        rows.append({
+            'id': person.pk,
+            'username': person.username,
+            'avatar': person.avatar.url if person.avatar else None,
+            'is_me': person.pk == user.pk,
+            'activities': finished,
+            'km': round(km, 2),
+            'score': round(finished * 10 + km * 5, 1),
+        })
+    rows.sort(key=lambda r: (-r['score'], r['username']))
+    for place, row in enumerate(rows, 1):
+        row['place'] = place
+    return {'since': since.isoformat(), 'rows': rows}

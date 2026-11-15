@@ -1,5 +1,5 @@
 import { formatClock } from '../../utils/activity';
-import { plural, t } from '../../i18n';
+import { locale, plural, t } from '../../i18n';
 import styles from './BottomSheet.module.css';
 
 // The draggable bottom sheet shell: scrim, collapse/expand hero header (4
@@ -28,6 +28,8 @@ export default function BottomSheet({
   ongoingParticipantsCount,
   selectedZone,
   zoneParticipantsCount,
+  selectedOpen,
+  onOpenBack,
   nearbyCount,
   filterLabel,
   onPointerDown,
@@ -95,6 +97,29 @@ export default function BottomSheet({
               <div className={styles.heroTitleBlock}>
                 <h2 className={styles.heroTitle}>{activeActivityLabel}</h2>
               </div>
+            ) : selectedOpen ? (
+              <>
+                <div className={styles.heroRowParticipants}>
+                  <div className={styles.heroParticipantsCircle} aria-label={t('Вільних місць: {n}', { n: selectedOpen.spots_left })}>
+                    {selectedOpen.spots_left}
+                  </div>
+                  <span className={styles.heroRowParticipantsLabel}>
+                    {plural(selectedOpen.spots_left, ['місце', 'місця', 'місць'])}
+                  </span>
+                </div>
+                <div className={styles.heroTitleBlock}>
+                  <h2 className={styles.heroTitle}>{selectedOpen.title}</h2>
+                  <p className={styles.heroDistance}>{t('Відкрита активність')}</p>
+                </div>
+                <button
+                  type="button"
+                  className={styles.sheetBackBtn}
+                  onClick={(e) => { e.stopPropagation(); onOpenBack(); }}
+                  aria-label={t('Закрити')}
+                >
+                  ←
+                </button>
+              </>
             ) : ongoingActivity ? (
               <>
                 <div className={styles.heroRowParticipants}>
@@ -110,10 +135,22 @@ export default function BottomSheet({
                 </div>
                 <div className={styles.heroTitleBlock}>
                   <h2 className={styles.heroTitle}>{ongoingActivity.title || t('Збір')}</h2>
-                  {ongoingDistanceLabel && (
-                    <p className={styles.heroDistance}>{ongoingDistanceLabel}</p>
+                  {(ongoingDistanceLabel || ongoingActivity.place_name) && (
+                    <p className={styles.heroDistance}>
+                      {[ongoingActivity.place_name, ongoingDistanceLabel].filter(Boolean).join(' · ')}
+                    </p>
                   )}
                 </div>
+                {ongoingActivity.live_status === 'pending' && ongoingActivity.scheduled_at ? (
+                  <div className={styles.heroBadgeBlock}>
+                    <div className={styles.heroBadge}>
+                      <span className={`${styles.heroBadgeValue} ${styles.heroBadgeValueClock}`}>
+                        {new Date(ongoingActivity.scheduled_at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                    <span className={styles.heroBadgeLabel}>{t('старт')}</span>
+                  </div>
+                ) : (
                 <div className={styles.heroBadgeBlock}>
                   <div className={styles.heroBadge}>
                     <span className={`${styles.heroBadgeValue} ${styles.heroBadgeValueClock}`}>
@@ -126,6 +163,7 @@ export default function BottomSheet({
                     {ongoingActivity.duration_seconds ? t('залишилось') : t('триває')}
                   </span>
                 </div>
+                )}
               </>
             ) : selectedZone ? (
               <>

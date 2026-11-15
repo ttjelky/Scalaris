@@ -5,6 +5,9 @@ import api from '../../api/axios';
 import { getFriends } from '../../api/friends';
 // Усі чотири форми активностей мають один вигляд — стилі спільні
 import styles from '../../styles/sheetForm.module.css';
+import ActivityOptions from '../ActivityOptions/ActivityOptions';
+import { DEFAULT_OPTIONS, optionsToBody, validateOptions } from '../../lib/activityOptions';
+
 import { mapActivityErrors } from '../../utils/formErrors';
 
 import { t } from '../../i18n';
@@ -31,6 +34,8 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
   const polylineRef = useRef(null);
 
   const [selectedParticipants, setSelectedParticipants] = useState([]);
+  // назва, коли, де, відкритість — спільний блок ActivityOptions
+  const [options, setOptions] = useState(DEFAULT_OPTIONS);
   const [checkpoints, setCheckpoints] = useState([]);
   const [durationMinutes, setDurationMinutes] = useState(10);
   const [noTimeLimit, setNoTimeLimit] = useState(false);
@@ -150,8 +155,11 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
 
   const validate = () => {
     const errs = {};
-    if (selectedParticipants.length < 1) errs.participants = t('Обери хоча б одного учасника.');
-    if (selectedParticipants.length > 8) errs.participants = t('Максимум 8 учасників.');
+    // відкриту можна створити без запрошень — люди приєднаються самі
+    if (selectedParticipants.length < 1 && !options.isOpen) errs.participants = t('Обери хоча б одного учасника або зроби активність відкритою.');
+    const limit = options.isOpen ? options.maxParticipants : 8;
+    if (selectedParticipants.length > limit) errs.participants = t('Запрошених більше, ніж місць ({n}).', { n: limit });
+    Object.assign(errs, validateOptions(options, t));
     if (checkpoints.length < 2) errs.checkpoints = t('Потрібно мінімум 2 чекпоінти — торкнись карти.');
     if (!noTimeLimit && durationMinutes < 1) errs.duration = t('Мінімальна тривалість — 1 хвилина.');
     setClientErrors(errs);
@@ -166,11 +174,10 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
     setSubmitting(true);
     try {
       const body = {
-        title: t('Крос'),
+        ...optionsToBody(options, t('Крос')),
         category: 'cross',
         latitude: checkpoints[0].latitude,
         longitude: checkpoints[0].longitude,
-        started_at: new Date().toISOString(),
         participant_ids: selectedParticipants,
         geofence_radius_m: 50,
         ...(noTimeLimit ? {} : { duration_seconds: durationMinutes * 60 }),
@@ -226,6 +233,14 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
         )}
       </div>
 
+      <ActivityOptions
+        value={options}
+        onChange={setOptions}
+        errors={clientErrors}
+        titlePlaceholder={t('Крос')}
+        weatherAt={checkpoints[0] ? [checkpoints[0].latitude, checkpoints[0].longitude] : initialPosition}
+      />
+
       <div className={styles.field}>
         <label>{t('Тривалість')}</label>
         <label className={styles.noTimeLimitToggle}>
@@ -267,7 +282,7 @@ export default function CrossActivityForm({ initialPosition, nearbyUsers = [], o
 
       <div className={styles.field}>
         <label>{t('Учасники')}</label>
-        <p className={styles.hint}>{t('Від 1 до 8 — друзі або люди поруч.')}</p>
+        <p className={styles.hint}>{options.isOpen ? t('Можна нікого не кликати — приєднаються самі.') : t('Від 1 до 8 — друзі або люди поруч.')}</p>
         <div className={styles.filterToggle}>
           <button
             type="button"

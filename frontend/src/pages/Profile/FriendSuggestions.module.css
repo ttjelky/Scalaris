@@ -1,0 +1,59 @@
+.section {
+  composes: section from '../../components/FriendsList/FriendsList.module.css';
+}
+
+.title {
+  composes: title from '../../components/FriendsList/FriendsList.module.css';
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 4px;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.avatar {
+  composes: avatar from '../../styles/controls.module.css';
+  width: 40px;
+  height: 40px;
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.add {
+  composes: primary from '../../styles/controls.module.css';
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 0.8125rem;
+}

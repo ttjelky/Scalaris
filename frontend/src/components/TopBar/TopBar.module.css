@@ -215,3 +215,26 @@
     mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 16px), transparent 100%);
   }
 }
+
+/* кількість змінених фільтрів на кнопці */
+.recenterButton {
+  position: relative;
+}
+
+.filterCount {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid var(--card);
+  border-radius: var(--r-pill);
+  box-sizing: content-box;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}

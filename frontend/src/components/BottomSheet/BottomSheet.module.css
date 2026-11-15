@@ -736,3 +736,178 @@
     z-index: calc(var(--z-sticky) + 10);
   }
 }
+
+/* ---------- Відкрита активність / додаткові блоки панелей ---------- */
+.factList {
+  margin-bottom: 10px;
+}
+
+.weatherRow {
+  margin: 4px 0 6px;
+}
+
+.joinBtn {
+  composes: primary from '../../styles/controls.module.css';
+  width: 100%;
+  min-height: 52px;
+  margin-top: 10px;
+}
+
+.panelNote {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.panelError {
+  composes: formError from '../../styles/controls.module.css';
+  margin-top: 10px;
+}
+
+/* ряд швидких дій: запізнююсь, поділитися, безпека */
+.quickRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 2px;
+}
+
+.quickChip {
+  composes: chip from '../../styles/controls.module.css';
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.8125rem;
+}
+
+.quickChipActive {
+  composes: chipActive from '../../styles/controls.module.css';
+}
+
+.eta {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lateMark {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.suspicious {
+  color: var(--warning);
+}
+
+/* підказка кросу: до наступного чекпоінту + стрілка напрямку */
+.nextHint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 8px;
+  padding: 12px 14px;
+  border-radius: var(--r-lg);
+  background: var(--accent-soft);
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  transition: transform 0.4s var(--ease-out);
+}
+
+.nextText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.875rem;
+}
+
+.nextText strong {
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+}
+
+.nextText span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* заявки на приєднання (бачить автор) */
+.requests {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 12px;
+  border-radius: var(--r-lg);
+  background: var(--soft);
+}
+
+.requestRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.requestRow > span {
+  flex: 1;
+  font-weight: 600;
+}
+
+.approveBtn {
+  composes: primary from '../../styles/controls.module.css';
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 0.8125rem;
+}
+
+.declineBtn {
+  composes: ghost from '../../styles/controls.module.css';
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 0.8125rem;
+}
+
+.upcoming {
+  margin: 10px 0 4px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--soft);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.upcoming strong {
+  display: block;
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+}
+
+button.nextHint {
+  width: 100%;
+  border: 0;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--press);
+}
+
+.coldStart {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.coldStart .inviteBtn {
+  align-self: center;
+}

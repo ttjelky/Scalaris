@@ -1,0 +1,40 @@
+.chip {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--sky) 45%, var(--card));
+  color: var(--on-pastel);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+:root[data-theme='dark'] .chip {
+  background: color-mix(in srgb, var(--sky) 20%, var(--card));
+  color: var(--ink);
+}
+
+.warn {
+  background: color-mix(in srgb, var(--peach) 80%, var(--card));
+}
+
+:root[data-theme='dark'] .warn {
+  background: color-mix(in srgb, var(--peach) 22%, var(--card));
+}
+
+.temp {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  opacity: 0.7;
+}
+
+.warning {
+  font-weight: 600;
+}

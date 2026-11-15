@@ -1,0 +1,84 @@
+.overlay {
+  composes: modalOverlay from '../ConfirmDialog/ConfirmDialog.module.css';
+  align-items: start;
+  padding-top: calc(var(--edge-top) + 60px);
+}
+
+.card {
+  composes: modal from '../ConfirmDialog/ConfirmDialog.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 380px;
+}
+
+.title {
+  composes: modalTitle from '../ConfirmDialog/ConfirmDialog.module.css';
+  margin: 0 0 4px;
+}
+
+.label {
+  composes: fieldLabel from '../../styles/controls.module.css';
+  margin: 6px 0 0;
+}
+
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--control);
+}
+
+.segment {
+  flex: 1;
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-standard), color 0.2s var(--ease-standard), var(--press);
+}
+
+.segmentActive {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* увімкнений шар — пастель свого тону; вимкнений — сірий і закреслений */
+.chip {
+  composes: chip from '../../styles/controls.module.css';
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.chipOn {
+  background: var(--tone);
+  color: var(--on-pastel);
+  text-decoration: none;
+}
+
+.actions {
+  composes: modalActions from '../ConfirmDialog/ConfirmDialog.module.css';
+  margin-top: 10px;
+}
+
+.reset {
+  composes: ghost from '../../styles/controls.module.css';
+  flex: 1;
+}
+
+.done {
+  composes: primary from '../../styles/controls.module.css';
+  flex: 1.4;
+}

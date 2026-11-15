@@ -125,7 +125,7 @@ describe('ActivityForm', () => {
     const user = userEvent.setup()
     renderForm()
     await user.click(screen.getByText('Зібратися'))
-    expect(screen.getByText('Обери хоча б одного учасника.')).toBeInTheDocument()
+    expect(screen.getByText('Обери хоча б одного учасника або зроби активність відкритою.')).toBeInTheDocument()
   })
 
   it('shows a validation error when submitting without a location', async () => {

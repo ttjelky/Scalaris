@@ -74,6 +74,24 @@ class Activity(models.Model):
         help_text='Якщо True — зона видна тільки друзям творця'
     )
 
+    # ---------- Планування й місце ----------
+    scheduled_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text='Запланований старт. Порожньо — почалась одразу при створенні',
+    )
+    place_name = models.CharField(max_length=120, blank=True, help_text='Людська назва точки: «біля мосту»')
+    reminder_sent = models.BooleanField(default=False, help_text='Нагадування за 15 хв уже надіслано')
+
+    # ---------- Відкриті активності ----------
+    is_open = models.BooleanField(default=False, help_text='Будь-хто поруч може приєднатися')
+    requires_approval = models.BooleanField(default=False, help_text='Приєднання до відкритої — після схвалення автора')
+    max_participants = models.PositiveSmallIntegerField(default=8)
+    share_code = models.CharField(max_length=12, unique=True, null=True, blank=True,
+                                  help_text='Код для посилання-запрошення /join/<код>')
+
+    # ---------- Ігрова зона ----------
+    schedule = models.CharField(max_length=120, blank=True, help_text='Коли тут грають: «щовечора о 19:00»')
+
     class Meta:
         ordering = ['-started_at']
         indexes = [
@@ -111,9 +129,14 @@ class Activity(models.Model):
                 pass
 
     def is_participant(self, user):
-        """Творець або запрошений, який не відхилив і не вийшов."""
+        """Творець або запрошений, який не відхилив і не вийшов.
+        Для ігрової зони — хто був у ній за останню добу (для чату зони)."""
         if self.creator_id == user.pk:
             return True
+        if self.category == self.Category.ZONE:
+            return self.presences.filter(
+                user=user, last_seen_at__gte=timezone.now() - timedelta(hours=24),
+            ).exists()
         return self.invitations.filter(
             to_user=user,
             status__in=[Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED],
@@ -251,6 +274,10 @@ class Invitation(models.Model):
         DECLINED = 'declined', 'Відхилено'
         ARRIVED = 'arrived', 'На місці'
         LEFT = 'left', 'Вийшов(ла)'
+        # хоче приєднатися до відкритої активності, чекає схвалення автора
+        REQUESTED = 'requested', 'Хоче приєднатися'
+        # не відповів на запрошення протягом 2 годин
+        EXPIRED = 'expired', 'Не відповів(ла)'
 
     from_user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -268,7 +295,7 @@ class Invitation(models.Model):
         related_name='invitations'
     )
     status = models.CharField(
-        max_length=10,
+        max_length=12,
         choices=Status.choices,
         default=Status.PENDING
     )
@@ -281,6 +308,13 @@ class Invitation(models.Model):
     arrived_at = models.DateTimeField(null=True, blank=True)
     # Квест: скільки метрів учасник пройшов, поки активність була live
     distance_m = models.FloatField(default=0)
+    # Крос: коли пройдено останній чекпоінт (фініш)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    # «Запізнююсь на N хв» і коли про це повідомив
+    late_minutes = models.PositiveSmallIntegerField(null=True, blank=True)
+    late_reported_at = models.DateTimeField(null=True, blank=True)
+    # Античит: рухався швидше, ніж пішки/бігом (транспорт)
+    suspicious = models.BooleanField(default=False)
 
     class Meta:
         constraints = [
@@ -342,14 +376,37 @@ def participant_payload(invitation):
             invitation.passed_checkpoints.values_list('checkpoint_id', flat=True)
         ),
         'distance_km': round(invitation.distance_m / 1000, 2),
+        'finished_at': invitation.finished_at.isoformat() if invitation.finished_at else None,
+        'late_minutes': invitation.late_minutes,
+        'suspicious': invitation.suspicious,
+        # відстань до точки збору (для «буде за ~N хв»): лише зі свіжої позиції
+        'distance_to_point_m': _distance_to_point(user, invitation.activity),
     }
 
 
+def _distance_to_point(user, activity):
+    if activity.category not in (Activity.Category.GATHERING,):
+        return None
+    location = getattr(user, 'location', None)
+    if location is None or not location.is_online(minutes=15):
+        return None
+    from .services import distance_m
+    return round(distance_m(location.point, activity.point))
+
+
 class ActivityMessage(models.Model):
-    """Повідомлення в чаті учасників активності."""
+    """Повідомлення в чаті учасників активності (або ігрової зони)."""
+
+    class Kind(models.TextChoices):
+        TEXT = 'text', 'Текст'
+        LOCATION = 'location', 'Точка на карті'
+        SYSTEM = 'system', 'Системне'
+
     activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name='messages')
     author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='activity_messages')
-    text = models.CharField(max_length=1000)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.TEXT)
+    text = models.CharField(max_length=1000, blank=True)
+    point = models.PointField(geography=True, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -358,3 +415,52 @@ class ActivityMessage(models.Model):
 
     def __str__(self):
         return f'{self.author}: {self.text[:30]}'
+
+
+class Kudos(models.Model):
+    """«Дякую» учаснику після активності."""
+    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name='kudos')
+    from_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='kudos_given')
+    to_user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='kudos_received')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['activity', 'from_user', 'to_user'], name='unique_kudos'),
+        ]
+
+
+class ZonePresence(models.Model):
+    """Хто зараз (або нещодавно) був усередині ігрової зони."""
+    zone = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name='presences')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='zone_presences')
+    entered_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(auto_now=True)
+
+    LIVE_WINDOW = timedelta(minutes=10)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['zone', 'user'], name='unique_zone_presence'),
+        ]
+        indexes = [models.Index(fields=['zone', 'last_seen_at'])]
+
+
+class SafetyShare(models.Model):
+    """Посилання для довіреної людини: де я зараз, поки триває активність."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='safety_shares')
+    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name='safety_shares', null=True, blank=True)
+    token = models.CharField(max_length=40, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    revoked = models.BooleanField(default=False)
+
+    def is_active(self, now=None):
+        now = now or timezone.now()
+        if self.revoked or now >= self.expires_at:
+            return False
+        if self.activity_id and self.activity.live_status not in (
+            Activity.LiveStatus.ACTIVE, Activity.LiveStatus.PENDING,
+        ):
+            return False
+        return True

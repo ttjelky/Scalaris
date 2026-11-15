@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import PageTopbar from '../../components/PageTopbar/PageTopbar';
 import { formatDurationLong } from '../../utils/activity';
@@ -85,7 +86,8 @@ export default function History() {
               const cat = CATEGORY[item.category] || { label: item.category, tone: 'var(--control)' };
               const date = new Date(item.started_at);
               return (
-                <li key={item.id} className={styles.item}>
+                <li key={item.id}>
+                  <Link to={`/results/${item.id}`} className={styles.item}>
                   <span className={styles.tone} style={{ '--tone': cat.tone }} aria-hidden="true" />
                   <div className={styles.body}>
                     <div className={styles.head}>
@@ -104,6 +106,7 @@ export default function History() {
                       {resultLine(item)}
                     </span>
                   </div>
+                  </Link>
                 </li>
               );
             })}

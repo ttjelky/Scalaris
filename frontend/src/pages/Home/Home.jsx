@@ -11,6 +11,9 @@ import { ACTIVITIES } from '../../components/TopBar/activities';
 import BottomSheet from '../../components/BottomSheet/BottomSheet';
 import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 import Onboarding from '../../components/Onboarding/Onboarding';
+import MapFilters from '../../components/MapFilters/MapFilters';
+import { activeFilterCount, loadFilters, saveFilters } from '../../lib/mapFilters';
+import { shareLink } from '../../lib/share';
 import { shouldShowOnboarding } from '../../lib/onboarding';
 import { t } from '../../i18n';
 import styles from './Home.module.css';
@@ -45,6 +48,18 @@ export default function Home() {
   const [confirm, setConfirm] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(shouldShowOnboarding);
+  // фільтри карти (зберігаються на пристрої) і обрана відкрита активність
+  const [filters, setFiltersState] = useState(loadFilters);
+  const [showFilters, setShowFilters] = useState(false);
+  const [selectedOpen, setSelectedOpen] = useState(null);
+  const [openPreset, setOpenPreset] = useState(false);
+  const setFilters = useCallback((next) => {
+    setFiltersState((prev) => {
+      const value = typeof next === 'function' ? next(prev) : next;
+      saveFilters(value);
+      return value;
+    });
+  }, []);
 
   const toastTimer = useRef(null);
   const showToast = useCallback((message) => {
@@ -64,6 +79,7 @@ export default function Home() {
     hiddenZoneIds,
     setHiddenZoneIds,
     refreshNearby,
+    openActivities,
   } = useGeoTracking(isAuthenticated);
 
   const { deletedZoneIds } = useZoneSocket();
@@ -86,15 +102,30 @@ export default function Home() {
     handleLeaveActivity,
     handleDeleteActivity,
     incomingMessages,
-  } = useOngoingActivity({ user, position, setSheetState, setHideNonParticipants, onNotice: showToast });
+  } = useOngoingActivity({
+    user,
+    position,
+    setSheetState,
+    setHideNonParticipants,
+    onNotice: showToast,
+    // фініш — одразу на екран результатів (kudos, «додати в друзі»)
+    onEnded: (activity, reason) => {
+      if (reason === 'completed') navigate(`/results/${activity.id}`);
+    },
+  });
 
   const {
     friendsOnly,
-    setFriendsOnly,
     nearbyUsersFiltered,
     nearbyCount,
     filterLabel,
-  } = useFriendsFilter({ nearbyUsers, ongoingActivity, hideNonParticipants });
+  } = useFriendsFilter({ nearbyUsers, ongoingActivity, hideNonParticipants, filters });
+
+  // відкриті активності — лише ті типи, що увімкнені у фільтрах; свою поточну не дублюємо
+  const visibleOpen = useMemo(
+    () => (openActivities || []).filter((a) => filters[a.category] !== false && a.id !== ongoingActivity?.id),
+    [openActivities, filters, ongoingActivity?.id],
+  );
 
   const {
     selectedZone,
@@ -145,9 +176,58 @@ export default function Home() {
 
   const canCreateActivity = !ongoingActivity;
 
+  // запрошення посиланням: після входу/реєстрації повертаємо на /join/<код>
+  useEffect(() => {
+    let code = null;
+    try {
+      code = sessionStorage.getItem('scalaris:join');
+      sessionStorage.removeItem('scalaris:join');
+    } catch {
+      // без сховища
+    }
+    if (code) navigate(`/join/${code}`, { replace: true });
+  }, [navigate]);
+
+  const handleOpenClick = (activity) => {
+    setSelectedZone(null);
+    setActiveActivityId(null);
+    setSelectedOpen(activity);
+    setSheetState('expanded');
+  };
+
+  const handleJoined = (activity) => {
+    setSelectedOpen(null);
+    setOngoingActivity(activity);
+    setSheetState('expanded');
+    showToast(t('Ти приєднався(лась)!'));
+    refreshNearby();
+  };
+
+  const handleRequested = (activity) => {
+    setSelectedOpen({ ...activity, my_status: 'requested' });
+    showToast(t('Заявку надіслано — автор вирішить'));
+    refreshNearby();
+  };
+
+  const handleCreateOpen = () => {
+    if (!canCreateActivity) return;
+    setSelectedZone(null);
+    setSelectedOpen(null);
+    setOpenPreset(true);
+    setActiveActivityId('gathering');
+    setSheetState('expanded');
+  };
+
+  const handleInviteFriends = async () => {
+    const result = await shareLink(window.location.origin, t('Ходімо разом — Scalaris'));
+    if (result === 'copied') showToast(t('Посилання скопійовано'));
+  };
+
   const handlePillClick = (activity) => {
     if (!canCreateActivity) return;
     setSelectedZone(null);
+    setSelectedOpen(null);
+    setOpenPreset(false);
     setActiveActivityId(activity.id);
     setSheetState('expanded');
   };
@@ -256,7 +336,9 @@ export default function Home() {
         onSidebarMenuToggle={handleSidebarMenuToggle}
         onRecenter={recenterToMe}
         onToggleVisibility={toggleVisibility}
-        onToggleFriendsOnly={() => setFriendsOnly((prev) => !prev)}
+        onToggleFriendsOnly={() => setFilters((f) => ({ ...f, people: true, friendsOnly: !f.friendsOnly }))}
+        onOpenFilters={() => setShowFilters(true)}
+        filtersActive={activeFilterCount(filters)}
       />
 
       <div className={styles.mapWrap}>
@@ -280,8 +362,10 @@ export default function Home() {
             ref={mapRef}
             position={position}
             nearbyUsers={nearbyUsersFiltered}
-            zones={visibleZones}
-            onZoneClick={handleZoneClick}
+            zones={filters.zone ? visibleZones : []}
+            openActivities={visibleOpen}
+            onOpenActivityClick={handleOpenClick}
+            onZoneClick={(zone) => { setSelectedOpen(null); handleZoneClick(zone); }}
             gathering={gatheringMapData}
             checkpoints={checkpointsMapData}
             onViewProfile={handleViewProfile}
@@ -302,6 +386,8 @@ export default function Home() {
         ongoingParticipantsCount={ongoingParticipantsCount}
         selectedZone={selectedZone}
         zoneParticipantsCount={zoneParticipantsCount}
+        selectedOpen={selectedOpen}
+        onOpenBack={() => { setSelectedOpen(null); setSheetState('collapsed'); }}
         nearbyCount={nearbyCount}
         filterLabel={filterLabel}
         onPointerDown={handlePointerDown}
@@ -335,6 +421,14 @@ export default function Home() {
           nearbyUsersFiltered={nearbyUsersFiltered}
           friendsOnly={friendsOnly}
           sheetState={sheetState}
+          selectedOpen={selectedOpen}
+          canJoin={canCreateActivity}
+          onJoined={handleJoined}
+          onRequested={handleRequested}
+          onNotice={showToast}
+          openPreset={openPreset}
+          onCreateOpen={canCreateActivity ? handleCreateOpen : null}
+          onInviteFriends={handleInviteFriends}
         />
       </BottomSheet>
 
@@ -355,6 +449,10 @@ export default function Home() {
           onCancel={() => setConfirm(null)}
         />,
         document.body,
+      )}
+
+      {showFilters && (
+        <MapFilters filters={filters} onChange={setFilters} onClose={() => setShowFilters(false)} />
       )}
 
       {showOnboarding && <Onboarding onDone={() => setShowOnboarding(false)} />}

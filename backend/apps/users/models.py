@@ -28,6 +28,10 @@ class User(AbstractUser):
     )
     # «Сховатися на час»: до цього моменту користувача немає на карті
     hidden_until = models.DateTimeField(null=True, blank=True)
+    # push «Друг почав активність поруч» — лише за згодою
+    notify_friends_nearby = models.BooleanField(default=False)
+    # модерація: прихований з карти до перевірки скарг
+    moderation_hidden = models.BooleanField(default=False)
     discord_id = models.CharField(max_length=32, unique=True, blank=True, null=True)
     discord_username = models.CharField(max_length=64, blank=True)
 
@@ -38,7 +42,7 @@ class User(AbstractUser):
 
     @property
     def is_hidden_now(self):
-        if not self.is_visible_on_map:
+        if not self.is_visible_on_map or self.moderation_hidden:
             return True
         return bool(self.hidden_until and self.hidden_until > timezone.now())
 
@@ -79,8 +83,15 @@ class Report(models.Model):
 
     reporter = models.ForeignKey(User, related_name='reports_made', on_delete=models.CASCADE)
     reported = models.ForeignKey(User, related_name='reports_received', on_delete=models.CASCADE)
+    class Status(models.TextChoices):
+        OPEN = 'open', 'Нова'
+        WARNED = 'warned', 'Попереджено'
+        BANNED = 'banned', 'Заблоковано'
+        DISMISSED = 'dismissed', 'Відхилено'
+
     reason = models.CharField(max_length=20, choices=Reason.choices)
     details = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

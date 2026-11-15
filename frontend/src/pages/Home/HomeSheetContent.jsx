@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import OngoingActivityPanel from '../../components/OngoingActivityPanel/OngoingActivityPanel';
 import ZonePanel from '../../components/ZonePanel/ZonePanel';
 import NearbyUsersList from '../../components/NearbyUsersList/NearbyUsersList';
+import OpenActivityPanel from '../../components/OpenActivityPanel/OpenActivityPanel';
 import sheetStyles from '../../components/BottomSheet/BottomSheet.module.css';
 import { t } from '../../i18n';
 
@@ -38,6 +39,14 @@ export default function HomeSheetContent({
   nearbyUsersFiltered,
   friendsOnly,
   sheetState,
+  selectedOpen,
+  canJoin,
+  onJoined,
+  onRequested,
+  onNotice,
+  openPreset,
+  onCreateOpen,
+  onInviteFriends,
 }) {
   if (activeActivity) {
     return (
@@ -69,9 +78,21 @@ export default function HomeSheetContent({
             nearbyUsers={nearbyUsers}
             onCancel={onCancelCreate}
             onCreated={onActivityCreated}
+            initialOpen={openPreset}
           />
         )}
       </Suspense>
+    );
+  }
+
+  if (selectedOpen) {
+    return (
+      <OpenActivityPanel
+        activity={selectedOpen}
+        canJoin={canJoin}
+        onJoined={onJoined}
+        onRequested={onRequested}
+      />
     );
   }
 
@@ -88,6 +109,8 @@ export default function HomeSheetContent({
         incomingMessages={incomingMessages}
         currentUser={currentUser}
         nearbyUsers={nearbyUsers}
+        position={position}
+        onNotice={onNotice}
       />
     );
   }
@@ -100,6 +123,8 @@ export default function HomeSheetContent({
         deleting={deletingZone}
         onHide={onHideZone}
         onDelete={onDeleteZone}
+        currentUser={currentUser}
+        position={position}
       />
     );
   }
@@ -109,6 +134,8 @@ export default function HomeSheetContent({
       nearbyUsersFiltered={nearbyUsersFiltered}
       friendsOnly={friendsOnly}
       sheetState={sheetState}
+      onCreateOpen={onCreateOpen}
+      onInviteFriends={onInviteFriends}
     />
   );
 }

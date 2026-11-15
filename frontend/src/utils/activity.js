@@ -6,6 +6,9 @@ export const PARTICIPANT_STATUS = {
   arrived: { label: t('на місці'), className: 'statusArrived' },
   declined: { label: t('відхилено'), className: 'statusDeclined' },
   left: { label: t('вийшов(ла)'), className: 'statusLeft' },
+  creator: { label: t('організатор'), className: 'statusArrived' },
+  requested: { label: t('хоче приєднатися'), className: 'statusPending' },
+  expired: { label: t('не відповів(ла)'), className: 'statusDeclined' },
 };
 
 export function formatClock(ms) {

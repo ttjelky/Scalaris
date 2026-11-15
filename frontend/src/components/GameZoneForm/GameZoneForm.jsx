@@ -29,6 +29,7 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [schedule, setSchedule] = useState('');
   const [radius, setRadius] = useState(DEFAULT_RADIUS);
   const [isFriendsOnly, setIsFriendsOnly] = useState(false);
   const [latLng, setLatLng] = useState(initialPosition || null);
@@ -164,6 +165,7 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
       const body = {
         title: title.trim(),
         description: description.trim(),
+        schedule: schedule.trim(),
         category: 'zone',
         latitude: latLng[0],
         longitude: latLng[1],
@@ -206,6 +208,18 @@ export default function GameZoneForm({ initialPosition, onCancel, onCreated }) {
           onChange={(e) => setDescription(e.target.value)}
           rows={2}
           className={styles.textarea}
+        />
+      </div>
+
+      <div className={styles.field}>
+        <label htmlFor="zone-schedule">{t('Коли тут грають')}</label>
+        <input
+          id="zone-schedule"
+          type="text"
+          maxLength={120}
+          placeholder={t('Напр. щовечора о 19:00')}
+          value={schedule}
+          onChange={(e) => setSchedule(e.target.value)}
         />
       </div>
 

@@ -21,7 +21,9 @@ const ACCEPTED_AVATAR_SIZE = 30;
 
 export function makePersonIcon(person, isAccepted) {
   const size = isAccepted ? ACCEPTED_AVATAR_SIZE : PERSON_AVATAR_SIZE;
-  const ringClass = isAccepted ? styles.personAvatarAccepted : '';
+  // друг зараз на активності — кільце тону цієї активності
+  const motion = person.in_activity ? ` ${styles.personInMotion}` : '';
+  const ringClass = (isAccepted ? styles.personAvatarAccepted : '') + motion;
   const initial = escapeHtml((person.username || '?').slice(0, 1).toUpperCase());
   const fallback = `<span class="${styles.personAvatarFallback}">${initial}</span>`;
   const avatarUrl = person.avatar ? escapeHtml(person.avatar) : null;
@@ -33,10 +35,13 @@ export function makePersonIcon(person, isAccepted) {
          <span class="${styles.personAvatarFallback}" style="display:none">${initial}</span>
        </div>`
     : `<div class="${styles.personAvatarWrap} ${ringClass}">${fallback}</div>`;
+  const toned = person.in_activity
+    ? `<div style="--tone: var(--tone-${escapeHtml(person.in_activity.category)})" class="${styles.toneWrap}">${html}</div>`
+    : null;
 
   return L.divIcon({
     className: 'leaflet-avatar-icon',
-    html,
+    html: toned || html,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
@@ -71,5 +76,20 @@ export function makeCheckpointIcon(order, isCurrent, isPassed) {
     html: `<div class="${className}">${order}</div>`,
     iconSize: [CHECKPOINT_SIZE, CHECKPOINT_SIZE],
     iconAnchor: [CHECKPOINT_SIZE / 2, CHECKPOINT_SIZE / 2],
+  });
+}
+
+// Відкрита активність: пастельна пігулка тону категорії з вільними місцями «3/8»
+export function makeOpenActivityIcon(activity) {
+  const taken = activity.max_participants - activity.spots_left;
+  const label = `${taken}/${activity.max_participants}`;
+  const mine = activity.my_status && activity.my_status !== 'declined' ? ` ${styles.openMine}` : '';
+  return L.divIcon({
+    className: 'leaflet-dot-icon',
+    html: `<div class="${styles.openMarker}${mine}" style="--tone: var(--tone-${escapeHtml(activity.category)})">
+             <span class="${styles.openDot}"></span>${escapeHtml(label)}
+           </div>`,
+    iconSize: [58, 30],
+    iconAnchor: [29, 15],
   });
 }

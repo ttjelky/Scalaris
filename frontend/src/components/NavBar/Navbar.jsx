@@ -49,6 +49,11 @@ const ICONS = {
       <path d="M12 8v4l3 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   ),
+  trophy: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
   gear: (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
       <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8" />
@@ -69,6 +74,7 @@ const ITEMS = [
   { key: 'profile', to: '/profile', label: 'Профіль', icon: 'user' },
   { key: 'notifications', to: '/notifications', label: 'Сповіщення', icon: 'bell' },
   { key: 'history', to: '/history', label: 'Історія', icon: 'history' },
+  { key: 'leaderboard', to: '/leaderboard', label: 'Рейтинг тижня', icon: 'trophy' },
   { key: 'settings', to: '/settings', label: 'Налаштування', icon: 'gear' },
   { key: 'blocked', to: '/blocked-users', label: 'Заблоковані користувачі', icon: 'lock' },
 ];

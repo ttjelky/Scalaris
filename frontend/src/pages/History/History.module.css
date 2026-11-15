@@ -24,11 +24,22 @@
 .item {
   display: flex;
   gap: 14px;
-  padding: 14px 4px;
+  padding: 14px 8px;
+  border-radius: var(--r-md);
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.18s var(--ease-standard), var(--press);
 }
 
-.item + .item {
+@media (hover: hover) {
+  .item:hover {
+    background: var(--hover);
+  }
+}
+
+li + li .item {
   border-top: 1px solid var(--line-soft);
+  border-radius: 0 0 var(--r-md) var(--r-md);
 }
 
 .tone {
