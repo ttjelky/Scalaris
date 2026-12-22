@@ -12,7 +12,7 @@ Open the map, see who around you is up for something right now, and start a meet
 
 [Case study](https://ttjelky.github.io/portfolio/en/work/scalaris/)
 
-<img src="screenshots/map.jpg" width="100%" alt="Map with clusters of people nearby" />
+<img src="screenshots/map.jpg" width="100%" alt="Map with people, activities and the Start button" />
 
 </div>
 
@@ -42,16 +42,18 @@ Open the map, see who around you is up for something right now, and start a meet
 
 ## Screenshots
 
-| People nearby | Creating a run |
+| People and activities nearby | Creating a run on the main map |
 |:-:|:-:|
-| <img src="screenshots/nearby.jpg" alt="People nearby list" /> | <img src="screenshots/cross.jpg" alt="Creating a run with checkpoints" /> |
+| <img src="screenshots/nearby.jpg" alt="Sheet with nearby activities, the Start button and a list of people" /> | <img src="screenshots/cross.jpg" alt="Placing the checkpoints of a run on the main map" /> |
 
 <p align="center">
-  <img src="screenshots/mobile-map.jpg" width="220" alt="Map on a phone" />
+  <img src="screenshots/mobile-map.jpg" width="200" alt="Map on a phone" />
   &nbsp;
-  <img src="screenshots/mobile-quest.jpg" width="220" alt="Creating a quest" />
+  <img src="screenshots/mobile-zone.jpg" width="200" alt="Creating a game zone with a radius" />
   &nbsp;
-  <img src="screenshots/mobile-zone.jpg" width="220" alt="Game zone with a geofence" />
+  <img src="screenshots/mobile-quest.jpg" width="200" alt="Live quest screen with distance, rivals and time left" />
+  &nbsp;
+  <img src="screenshots/mobile-finish.jpg" width="200" alt="Finish screen with the result and the travelled route" />
 </p>
 
 ---

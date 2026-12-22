@@ -93,7 +93,7 @@ describe('CreateFlow', () => {
     next()
     fireEvent.click(screen.getByRole('button', { name: 'Зібратися' }))
     expect(await screen.findByText('Час уже минув.')).toBeInTheDocument()
-    expect(probe.flow.draft.step).toBe(1)
+    await waitFor(() => expect(probe.flow.draft.step).toBe(1))
   })
 
   it('requires a name for a zone', async () => {

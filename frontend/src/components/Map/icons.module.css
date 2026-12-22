@@ -150,6 +150,8 @@
 
 .pinBadge {
   position: absolute;
+  /* Leaflet дає всім svg на карті z-index: 200 — лічильник має бути вище */
+  z-index: 201;
   top: -6px;
   left: 30px;
   padding: 2px 7px;
