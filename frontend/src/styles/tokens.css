@@ -24,6 +24,20 @@
   --tone-zone: var(--lilac);
   --tone-quest: var(--peach);
 
+  /* Ті самі тони, але насичені — для маркерів: пастель на карті губиться */
+  --pin-gathering: #c6f135;
+  --pin-cross: #6fd3f7;
+  --pin-zone: #a9a4f2;
+  --pin-quest: #ffb35c;
+
+  /* Аватари без фото: колір за номером людини (lib/personTone.js) */
+  --person-1: #f4c1cf;
+  --person-2: #c2effd;
+  --person-3: #ffd9a3;
+  --person-4: #d4d5ec;
+  --person-5: #b9e6cf;
+  --person-6: #f7e08f;
+
   /* Чорнило й папір. --bg — фон сторінок; --card — картки, аркуші, діалоги;
      --soft — виділений рядок і м'яка плитка */
   --ink: #121212;
@@ -67,7 +81,16 @@
   --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Розміри шрифту (rem): 0.6875 · 0.75 · 0.8125 · 0.875 · 0.9375 · 1 · 1.125 ·
-     1.25 · 1.5 · 1.75 · 2.125 — нових між ними не заводимо */
+     1.25 · 1.5 · 1.75 · 2.125 · 2.75 — нових між ними не заводимо.
+     display — цифри, які читають на бігу й на екрані фінішу */
+  --text-display: clamp(3.5rem, 19vw, 6rem);
+  --text-display-xl: clamp(5.5rem, 31vw, 9.5rem);
+
+  /* Екран під час активності: темний у будь-якій темі */
+  --live-bg: #121212;
+  --live-ink: #ffffff;
+  --live-tile: #2a2a2e;
+  --live-muted: rgba(255, 255, 255, 0.68);
 
   /* Радіуси — лише ці сім:
      xs — значки й позначки; sm — кнопки-іконки, малі поля; md — поля вводу,

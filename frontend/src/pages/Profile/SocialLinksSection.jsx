@@ -1,4 +1,4 @@
-import { DiscordIcon } from './icons';
+import { DiscordIcon } from '../../components/icons';
 import styles from './SocialLinksSection.module.css';
 
 import { t } from '../../i18n';

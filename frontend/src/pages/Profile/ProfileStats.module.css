@@ -1,7 +1,8 @@
 /* Статистика профілю: чотири числа в рядок, без рамок — лише повітря */
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   gap: 8px;
   margin: 22px 0 0;
   padding: 16px 8px;
@@ -128,31 +129,115 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 12px 6px;
-  border-radius: var(--r-lg);
-  background: var(--soft);
+  padding: 6px 2px 10px;
   text-align: center;
-  opacity: 0.55;
-  filter: grayscale(1);
-}
-
-.earned {
-  background: var(--accent-soft);
-  opacity: 1;
-  filter: none;
-}
-
-.badgeIcon {
-  font-size: 1.5rem;
 }
 
 .badgeName {
-  font-size: 0.75rem;
+  margin-top: 4px;
+  font-size: 0.875rem;
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .badgeDesc {
   color: var(--muted);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1.3;
+}
+
+.badgeCount {
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.badgeGrid + .badgesTitle {
+  margin-top: 16px;
+}
+
+.showAll {
+  composes: ghost from '../../styles/controls.module.css';
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* медаль: форма печатки, тон свій у кожної */
+.medalShape {
+  fill: color-mix(in srgb, var(--tone) 22%, var(--card));
+  stroke: var(--tone);
+  stroke-width: 2.5;
+}
+
+.medalGlyph {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.medalEarned .medalShape {
+  fill: var(--tone);
+}
+
+.medalEarned .medalGlyph {
+  stroke: var(--on-pastel);
+}
+
+/* ---------- Найближча ціль ---------- */
+.goal {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px 16px;
+  align-items: center;
+  margin-top: 22px;
+  padding: 18px;
+  border-radius: var(--r-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+}
+
+.goalKicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.goalTitle {
+  margin: 2px 0 4px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.goalHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.goalProgress {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 12px;
+}
+
+.goalProgress .bar {
+  flex: 1;
+}
+
+.goalCount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.goalAction {
+  composes: primary from '../../styles/controls.module.css';
+  grid-column: 1 / -1;
+  min-height: 52px;
 }

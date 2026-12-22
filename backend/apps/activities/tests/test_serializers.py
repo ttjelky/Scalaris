@@ -113,7 +113,7 @@ class ActivitySerializerValidationTests(TestCase):
         self.assertFalse(serializer.is_valid())
         self.assertIn('checkpoints_data', serializer.errors)
 
-    def test_cross_requires_duration(self):
+    def test_cross_without_duration_is_allowed(self):
         serializer = ActivitySerializer(data={
             'title': 'Cross', 'latitude': KYIV_LAT, 'longitude': KYIV_LNG,
             'category': Activity.Category.CROSS, 'participant_ids': [self.invitee.pk],
@@ -122,8 +122,7 @@ class ActivitySerializerValidationTests(TestCase):
                 {'latitude': KYIV_LAT, 'longitude': KYIV_LNG, 'order': 2},
             ],
         }, context=self._context())
-        self.assertFalse(serializer.is_valid())
-        self.assertIn('duration_seconds', serializer.errors)
+        self.assertTrue(serializer.is_valid(), serializer.errors)
 
     def test_cross_checkpoint_order_must_be_sequential(self):
         serializer = ActivitySerializer(data={

@@ -87,6 +87,16 @@ export async function tryRestoreSession() {
   }
 }
 
+/**
+ * Refresh-токен одноразовий, а cookie спільна для всіх вкладок: якщо дві оновлять
+ * її одночасно, друга прийде з уже використаним токеном і сесія зникне в обох.
+ * Тому вкладки оновлюють по черзі (Web Locks); без підтримки — як раніше.
+ */
+function withRefreshLock(request) {
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request('scalaris:refresh', request) : request();
+}
+
 function refreshAccessToken() {
   if (!refreshPromise) {
     // Separate axios instance for refresh without interceptors to avoid
@@ -96,8 +106,7 @@ function refreshAccessToken() {
       withCredentials: true,
     });
 
-    refreshPromise = refreshAxios
-      .post('/users/login/refresh/', {})
+    refreshPromise = withRefreshLock(() => refreshAxios.post('/users/login/refresh/', {}))
       .then(({ data }) => {
         setAccessToken(data.access);
         return data.access;
@@ -125,9 +134,9 @@ api.interceptors.response.use(
         const newAccess = await refreshAccessToken();
         config.headers.Authorization = `Bearer ${newAccess}`;
         return api(config);
-      } catch {
-        clearAccessToken();
-        onAuthFailureCallback?.();
+      } catch (refreshError) {
+        // сесія закінчилась — на вхід; а от збій мережі чи сервера не привід виходити
+        if ([401, 403].includes(refreshError.response?.status)) onAuthFailureCallback?.();
         return Promise.reject(error);
       }
     }

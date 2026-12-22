@@ -36,7 +36,7 @@
   text-decoration: none;
 }
 
-.avatar { composes: avatar from '../../styles/controls.module.css'; width: 40px; height: 40px; }
+.avatar { composes: avatar from '../../styles/controls.module.css'; width: 40px; height: 40px; object-fit: cover; }
 
 .name { display: flex; flex-direction: column; min-width: 0; font-weight: 600; }
 

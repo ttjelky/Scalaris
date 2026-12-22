@@ -305,18 +305,18 @@ body {
   }
 }
 
-/* ---------- Тайли карти: монохром у світлій темі, інверсія в темній ----------
-   Кольорова карта OSM сперечалася б з лаймом бренду, тож знебарвлюємо її:
-   маркери й зони лишаються єдиним кольором на екрані. */
-.leaflet-tile-pane {
+/* ---------- Запасні растрові тайли: монохром у світлій темі, інверсія в темній ----------
+   Кольори OSM сперечалися б із маркерами, тож знебарвлюємо їх. Векторна карта
+   (.leaflet-gl-layer) уже в кольорах бренду, фільтр її не чіпає. */
+.leaflet-tile-pane .leaflet-layer {
   filter: grayscale(1) contrast(0.8) brightness(1.1);
 }
 
-:root[data-theme='dark'] .leaflet-tile-pane {
+:root[data-theme='dark'] .leaflet-tile-pane .leaflet-layer {
   filter: grayscale(1) invert(1) contrast(0.86) brightness(0.92);
 }
 
-:root[data-tiles-filter='off'] .leaflet-tile-pane {
+:root[data-tiles-filter='off'] .leaflet-tile-pane .leaflet-layer {
   filter: none;
 }
 
@@ -326,7 +326,7 @@ body {
   background: var(--bg);
 }
 
-.leaflet-control-attribution.leaflet-control-attribution {
+.leaflet-container .leaflet-control-attribution.leaflet-control-attribution {
   margin: 0 6px 4px 0;
   padding: 1px 8px;
   border-radius: var(--r-pill);
@@ -335,7 +335,7 @@ body {
   font-size: 0.6875rem;
 }
 
-.leaflet-control-attribution a {
+.leaflet-container .leaflet-control-attribution a {
   color: var(--muted);
 }
 
@@ -360,4 +360,15 @@ body {
   transition-duration: 0.01ms !important;
   transition-delay: 0s !important;
   scroll-behavior: auto !important;
+}
+
+.error-reload {
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }

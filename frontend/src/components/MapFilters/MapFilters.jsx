@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import useDialog from '../../hooks/useDialog';
 import { DEFAULT_FILTERS } from '../../lib/mapFilters';
 import { t } from '../../i18n';
+import ActivityGlyph from '../ActivityGlyph/ActivityGlyph';
 import styles from './MapFilters.module.css';
 
 const LAYERS = [
@@ -11,8 +12,23 @@ const LAYERS = [
   { id: 'zone', label: 'Ігрові зони' },
 ];
 
-/** Картка фільтрів карти: люди (усі / лише друзі) і типи активностей. */
-export default function MapFilters({ filters, onChange, onClose }) {
+function Switch({ checked, onChange, disabled, label, hint }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} className={styles.switchRow} onClick={onChange} disabled={disabled}>
+      <span className={styles.switchText}>
+        {label}
+        <span className={styles.switchHint}>{hint}</span>
+      </span>
+      <span className={styles.switch} aria-hidden="true" />
+    </button>
+  );
+}
+
+/**
+ * Єдине меню карти: чи видно мене, яких людей і які активності показувати.
+ * @param participants — лише під час активності: { only, onToggle }
+ */
+export default function MapFilters({ filters, onChange, onClose, visibility, participants }) {
   const ref = useDialog(onClose);
   const set = (patch) => onChange({ ...filters, ...patch });
 
@@ -27,6 +43,22 @@ export default function MapFilters({ filters, onChange, onClose }) {
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className={styles.title}>{t('Що показувати на карті')}</h2>
+
+        <Switch
+          checked={visibility.visible}
+          onChange={visibility.toggle}
+          disabled={visibility.toggling}
+          label={t('Мене видно на карті')}
+          hint={visibility.visible ? t('Інші бачать тебе поруч') : t('Тебе зараз ніхто не бачить')}
+        />
+        {participants && (
+          <Switch
+            checked={participants.only}
+            onChange={participants.onToggle}
+            label={t('Тільки учасники')}
+            hint={t('Сховати решту людей, поки триває активність')}
+          />
+        )}
 
         <p className={styles.label}>{t('Люди')}</p>
         <div className={styles.segmented}>
@@ -55,9 +87,10 @@ export default function MapFilters({ filters, onChange, onClose }) {
               type="button"
               aria-pressed={filters[l.id]}
               className={`${styles.chip} ${filters[l.id] ? styles.chipOn : ''}`}
-              style={{ '--tone': `var(--tone-${l.id})` }}
+              style={{ '--tone': `var(--pin-${l.id})` }}
               onClick={() => set({ [l.id]: !filters[l.id] })}
             >
+              <ActivityGlyph id={l.id} size={16} />
               {t(l.label)}
             </button>
           ))}

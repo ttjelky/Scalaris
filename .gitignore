@@ -8,6 +8,11 @@ backend/db.sqlite3
 backend/staticfiles/
 backend/media/
 .env
+.env.*
+!.env.example
+!.env.production.example
+backups/
+.ruff_cache/
 
 # Node / React
 frontend/node_modules/

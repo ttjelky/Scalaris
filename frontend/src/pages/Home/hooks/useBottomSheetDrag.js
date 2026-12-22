@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 // Drag distance (px) needed to trigger a state change when releasing the sheet.
 const COLLAPSE_THRESHOLD = 60;
 const EXPAND_THRESHOLD = 40;
+const CLOSE_ANIMATION_MS = 280;
 
 /**
  * Owns the draggable bottom sheet's pointer mechanics: expanding/collapsing
- * by dragging its header, plus the header/menu tap handlers that close an
- * in-progress activity form or toggle the sheet.
+ * by dragging its header, plus the header/menu tap handlers and the animated
+ * closing of an in-progress activity form.
  *
  * @param {{
  *   sheetState: 'collapsed' | 'expanded',
@@ -30,6 +31,7 @@ export default function useBottomSheetDrag({
   const isDraggingRef = useRef(false);
   const rafRef = useRef(null);
   const hasDragged = useRef(false);
+  const closeTimer = useRef(null);
 
   const applyDragTransform = () => {
     rafRef.current = null;
@@ -41,7 +43,7 @@ export default function useBottomSheetDrag({
   };
 
   const handlePointerDown = (e) => {
-    if (activeActivity) return; 
+    if (activeActivity) return;
     dragStartY.current = e.clientY;
     dragYRef.current = 0;
     hasDragged.current = false;
@@ -95,38 +97,26 @@ export default function useBottomSheetDrag({
     []
   );
 
+  // форма спершу з'їжджає вниз, і лише потім зникає
+  const closeForm = () => {
+    setIsClosing(true);
+    setSheetState('collapsed');
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => {
+      onCloseActiveForm();
+      setIsClosing(false);
+    }, CLOSE_ANIMATION_MS);
+  };
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+
   const handleHeaderClick = () => {
-    if (activeActivity) {
-      setIsClosing(true);
-      setSheetState('collapsed');
-      setTimeout(() => {
-        onCloseActiveForm();
-        setIsClosing(false);
-      }, 280);
-      return;
-    }
-    if (hasDragged.current) return;
-    setSheetState((prev) => (prev === 'collapsed' ? 'expanded' : 'collapsed'));
+    if (activeActivity) return;
+    if (!hasDragged.current) setSheetState((prev) => (prev === 'collapsed' ? 'expanded' : 'collapsed'));
   };
 
-  const handleHeaderMenuToggle = () => {
-    if (activeActivity) {
-      setIsClosing(true);
-      setSheetState('collapsed');
-      setTimeout(() => { onCloseActiveForm(); setIsClosing(false); }, 280);
-    } else {
-      setSheetState('collapsed');
-    }
-  };
-
-  const handleSidebarMenuToggle = () => {
-    if (activeActivity) {
-      setIsClosing(true);
-      setSheetState('collapsed');
-      setTimeout(() => { onCloseActiveForm(); setIsClosing(false); }, 1000);
-    } else {
-      setSheetState('collapsed');
-    }
+  const handleMenuToggle = () => {
+    if (activeActivity) closeForm();
+    else setSheetState('collapsed');
   };
 
   return {
@@ -137,7 +127,7 @@ export default function useBottomSheetDrag({
     handlePointerMove,
     finishDrag,
     handleHeaderClick,
-    handleHeaderMenuToggle,
-    handleSidebarMenuToggle,
+    handleMenuToggle,
+    closeForm,
   };
 }

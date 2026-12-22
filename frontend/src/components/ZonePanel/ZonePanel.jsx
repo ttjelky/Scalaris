@@ -1,6 +1,8 @@
 import { participantStatus } from '../../utils/activity';
 import { plural, t } from '../../i18n';
+import useActivitySocket from '../../hooks/useActivitySocket';
 import ActivityChat from '../ActivityChat/ActivityChat';
+import Avatar from '../Avatar/Avatar';
 import styles from '../BottomSheet/BottomSheet.module.css';
 
 /**
@@ -10,6 +12,8 @@ import styles from '../BottomSheet/BottomSheet.module.css';
  */
 export default function ZonePanel({ selectedZone, isZoneCreator, deleting, onHide, onDelete, currentUser, position }) {
   const participants = selectedZone.participants || [];
+  // сокет зони відкритий лише тим, хто може читати її чат
+  const { incomingMessages, syncVersion } = useActivitySocket(selectedZone.me_present ? selectedZone.id : null);
   const live = selectedZone.present_count > 0;
 
   return (
@@ -36,11 +40,7 @@ export default function ZonePanel({ selectedZone, isZoneCreator, deleting, onHid
               const statusInfo = participantStatus(p.status);
               return (
                 <div key={p.id} className={styles.ongoingParticipant}>
-                  {p.avatar ? (
-                    <img src={p.avatar} alt="" className={styles.ongoingParticipantAvatarImg} />
-                  ) : (
-                    <span className={styles.ongoingParticipantAvatar}>{p.username?.slice(0, 1).toUpperCase()}</span>
-                  )}
+                  <Avatar person={p} img={styles.ongoingParticipantAvatarImg} fallback={styles.ongoingParticipantAvatar} />
                   <span className={styles.ongoingParticipantName}>{p.username}</span>
                   <span className={`${styles.ongoingParticipantStatus} ${styles[statusInfo.className] || ''}`}>
                     {statusInfo.label}
@@ -54,7 +54,14 @@ export default function ZonePanel({ selectedZone, isZoneCreator, deleting, onHid
 
       <p className={styles.ongoingParticipantsTitle}>{t('Чат зони')}</p>
       {selectedZone.me_present ? (
-        <ActivityChat activityId={selectedZone.id} currentUser={currentUser} position={position} />
+        <ActivityChat
+          key={selectedZone.id}
+          activityId={selectedZone.id}
+          currentUser={currentUser}
+          incoming={incomingMessages}
+          syncVersion={syncVersion}
+          position={position}
+        />
       ) : (
         <p className={styles.emptyState}>{t('Чат відкриється, щойно ти зайдеш у зону.')}</p>
       )}

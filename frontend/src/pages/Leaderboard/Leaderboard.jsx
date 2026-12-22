@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getLeaderboard } from '../../api/activities';
 import PageTopbar from '../../components/PageTopbar/PageTopbar';
 import { locale, plural, t } from '../../i18n';
+import Avatar from '../../components/Avatar/Avatar';
 import styles from './Leaderboard.module.css';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
@@ -44,9 +45,7 @@ export default function Leaderboard() {
               <li key={row.id} className={`${styles.row} ${row.is_me ? styles.me : ''}`}>
                 <span className={styles.place}>{row.score > 0 ? (MEDALS[i] || row.place) : '·'}</span>
                 <Link to={`/profile/${row.id}`} className={styles.who}>
-                  <span className={styles.avatar}>
-                    {row.avatar ? <img src={row.avatar} alt="" /> : row.username.slice(0, 1).toUpperCase()}
-                  </span>
+                  <Avatar person={row} img={styles.avatar} fallback={styles.avatar} />
                   <span className={styles.name}>
                     {row.username}{row.is_me ? ` · ${t('ти')}` : ''}
                     <span className={styles.meta}>

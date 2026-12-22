@@ -16,6 +16,8 @@ export default function useActivitySocket(activityId) {
   const [cancelled, setCancelled] = useState(false);
   const [endReason, setEndReason] = useState(null);
   const [incomingMessages, setIncomingMessages] = useState([]);
+  // зростає з кожним повним станом: після перепідключення чат дочитує пропущене
+  const [syncVersion, setSyncVersion] = useState(0);
   const socketRef = useRef(null);
 
   useEffect(() => {
@@ -26,6 +28,7 @@ export default function useActivitySocket(activityId) {
     setCancelled(false);
     setEndReason(null);
     setIncomingMessages([]);
+    setSyncVersion(0);
 
     const socket = openSocket(`activity/${activityId}/`, {
       onMessage: (data) => {
@@ -33,6 +36,7 @@ export default function useActivitySocket(activityId) {
           setParticipants(data.participants || []);
           setLiveStatus(data.live_status || '');
           setCancelled(false);
+          setSyncVersion((v) => v + 1);
         } else if (data.type === 'participant_update' && data.participant) {
           setParticipants((prev) => {
             const idx = prev.findIndex((p) => p.id === data.participant.id);
@@ -62,5 +66,5 @@ export default function useActivitySocket(activityId) {
 
   const requestState = useCallback(() => socketRef.current?.send({ type: 'get_state' }), []);
 
-  return { participants, liveStatus, cancelled, endReason, incomingMessages, requestState };
+  return { participants, liveStatus, cancelled, endReason, incomingMessages, syncVersion, requestState };
 }

@@ -8,24 +8,24 @@ import {
 } from './icons'
 
 describe('Map icons', () => {
-  it('ownIcon is a 16x16 divIcon', () => {
-    expect(ownIcon.options.iconSize).toEqual([16, 16])
-    expect(ownIcon.options.iconAnchor).toEqual([8, 8])
+  it('ownIcon is a 26x26 divIcon', () => {
+    expect(ownIcon.options.iconSize).toEqual([26, 26])
+    expect(ownIcon.options.iconAnchor).toEqual([13, 13])
   })
 
-  it('gatheringIcon is a 22x22 divIcon', () => {
-    expect(gatheringIcon.options.iconSize).toEqual([22, 22])
+  it('gatheringIcon is a pin that points at its tip', () => {
+    expect(gatheringIcon.options.iconSize).toEqual([46, 54])
   })
 
   describe('makePersonIcon', () => {
     it('uses the smaller size for a non-accepted person', () => {
       const icon = makePersonIcon({ username: 'bob', avatar: null }, false)
-      expect(icon.options.iconSize).toEqual([26, 26])
+      expect(icon.options.iconSize).toEqual([36, 36])
     })
 
     it('uses the larger size for an accepted person', () => {
       const icon = makePersonIcon({ username: 'bob', avatar: null }, true)
-      expect(icon.options.iconSize).toEqual([30, 30])
+      expect(icon.options.iconSize).toEqual([40, 40])
     })
 
     it('renders the uppercase first-letter fallback when there is no avatar', () => {
@@ -60,7 +60,7 @@ describe('Map icons', () => {
     it('renders the count and default styling', () => {
       const icon = makeClusterIcon(5, false)
       expect(icon.options.html).toContain('>5<')
-      expect(icon.options.iconSize).toEqual([34, 34])
+      expect(icon.options.iconSize).toEqual([40, 40])
     })
 
     it('applies the accepted ring class when hasAccepted is true', () => {
@@ -74,7 +74,7 @@ describe('Map icons', () => {
     it('renders the order number', () => {
       const icon = makeCheckpointIcon(2, false, false)
       expect(icon.options.html).toContain('>2<')
-      expect(icon.options.iconSize).toEqual([30, 30])
+      expect(icon.options.iconSize).toEqual([34, 34])
     })
 
     it('marks the current checkpoint distinctly from a passed one', () => {

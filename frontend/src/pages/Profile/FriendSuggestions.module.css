@@ -36,6 +36,7 @@
   composes: avatar from '../../styles/controls.module.css';
   width: 40px;
   height: 40px;
+  object-fit: cover;
 }
 
 .name {

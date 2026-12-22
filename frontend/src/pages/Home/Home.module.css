@@ -18,6 +18,23 @@
   z-index: 0;
 }
 
+/* створення: чужі маркери й зони не перехоплюють дотик, яким ставлять точку */
+.drafting :global(.leaflet-marker-icon:not(.leaflet-marker-draggable)),
+.drafting :global(path.leaflet-interactive) {
+  pointer-events: none;
+}
+
+/* підпис карти мусить бути видним — піднімаємо його над згорнутою шторкою */
+.mapWrap :global(.leaflet-bottom) {
+  bottom: calc(var(--edge-bottom) + var(--sheet-peek, 108px));
+}
+
+@media (min-width: 900px) {
+  .mapWrap :global(.leaflet-bottom) {
+    bottom: 0;
+  }
+}
+
 /* «Визначаємо геопозицію…» / помилка — по центру екрана над фоном */
 .overlayState {
   position: absolute;
@@ -43,8 +60,9 @@
 .toast {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--edge-bottom) + 112px);
+  bottom: calc(var(--edge-bottom) + var(--sheet-peek, 108px) + 10px);
   z-index: var(--z-toast);
+  width: max-content;
   max-width: calc(100% - 2 * var(--edge));
   padding: 12px 18px;
   border-radius: var(--r-pill);
@@ -55,6 +73,15 @@
   box-shadow: var(--shadow-sm);
   transform: translateX(-50%);
   animation: toast-in 0.4s var(--ease-pop) both;
+}
+
+/* над чорним екраном активності темне сповіщення губиться */
+.toastLive {
+  /* між цифрами й нижнім рядом, щоб не накрити кнопку компаса */
+  bottom: calc(env(safe-area-inset-bottom) + 100px);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
 }
 
 @keyframes toast-in {

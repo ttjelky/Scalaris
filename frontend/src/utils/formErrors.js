@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { translateMessage } from './apiErrors';
+import { parseApiError, translateMessage } from './apiErrors';
 
 // Помилки створення активності від сервера → під потрібні поля форми.
 // Раніше форма показувала їх сирими: «participant_ids: …», «checkpoints_data: …».
@@ -12,6 +12,7 @@ const FIELD_MAP = {
   title: 'title',
   description: 'description',
   geofence_radius_m: 'radius',
+  scheduled_at: 'when',
 };
 
 function flatten(value) {
@@ -25,6 +26,10 @@ export function mapActivityErrors(err) {
   const data = err?.response?.data;
   if (!err?.response) {
     return { fields: {}, general: t('Не вдалося з’єднатися з сервером. Перевір інтернет і спробуй ще раз.') };
+  }
+  const { status } = err.response;
+  if (status === 429 || status >= 500) {
+    return { fields: {}, general: parseApiError(err).generalError };
   }
   if (!data || typeof data !== 'object') {
     return { fields: {}, general: t('Неочікувана помилка. Спробуйте пізніше.') };

@@ -1,11 +1,30 @@
 from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
 from rest_framework import serializers
 
+from .images import BadImage, prepare_avatar
 from .models import FriendRequest, PushSubscription, Report, User
 from .privacy import relations_for
+from .push import is_push_endpoint
 
 # Аватар: обмеження розміру файлу (Pillow сам перевіряє, що це справжнє зображення)
 MAX_AVATAR_BYTES = 5 * 1024 * 1024
+
+
+def check_username(value, user=None):
+    """Спільні правила імені для реєстрації й редагування профілю."""
+    if len(value) < 3:
+        raise serializers.ValidationError('Мінімум 3 символи.')
+    # «@» — ознака пошти на вході: ім'я, схоже на чужу пошту, збивало б з пантелику
+    if '@' in value:
+        raise serializers.ValidationError('Імʼя не може містити «@».')
+    # «Jelky» і «jelky» — одна людина; без цього можна видати себе за іншого
+    taken = User.objects.filter(username__iexact=value)
+    if user is not None:
+        taken = taken.exclude(pk=user.pk)
+    if taken.exists():
+        raise serializers.ValidationError('Це імʼя вже зайняте.')
+    return value
 
 
 class RelativeImageField(serializers.ImageField):
@@ -44,9 +63,28 @@ class UserSerializer(serializers.ModelSerializer):
         return obj.has_usable_password()
 
     def validate_avatar(self, value):
-        if value and value.size > MAX_AVATAR_BYTES:
+        if not value:
+            return None
+        if value.size > MAX_AVATAR_BYTES:
             raise serializers.ValidationError('Фото завелике — максимум 5 МБ.')
-        return value
+        try:
+            return prepare_avatar(value)
+        except BadImage as exc:
+            raise serializers.ValidationError(str(exc))
+
+    def validate_username(self, value):
+        if self.instance is not None and value == self.instance.username:
+            return value
+        return check_username(value, self.instance)
+
+    def update(self, instance, validated_data):
+        old = instance.avatar.name if instance.avatar else None
+        storage = instance.avatar.storage
+        user = super().update(instance, validated_data)
+        if old and 'avatar' in validated_data:
+            # старе фото більше ніде не використовується — не лишаємо його на диску
+            transaction.on_commit(lambda: storage.delete(old))
+        return user
 
 
 class UserPublicSerializer(serializers.ModelSerializer):
@@ -90,6 +128,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         model = User
         fields = ['id', 'username', 'email', 'password', 'password_confirm']
         read_only_fields = ['id']
+        extra_kwargs = {'email': {'required': True, 'allow_blank': False}}
 
     def validate(self, attrs):
         if attrs['password'] != attrs.pop('password_confirm'):
@@ -102,10 +141,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def validate_username(self, value):
-        # «Jelky» і «jelky» — одна людина; без цього можна видати себе за іншого
-        if User.objects.filter(username__iexact=value).exists():
-            raise serializers.ValidationError('Це імʼя вже зайняте.')
-        return value
+        return check_username(value)
 
     def create(self, validated_data):
         return User.objects.create_user(
@@ -113,7 +149,8 @@ class RegisterSerializer(serializers.ModelSerializer):
             email=validated_data['email'],
             password=validated_data['password'],
         )
-    
+
+
 class FriendRequestSerializer(serializers.ModelSerializer):
     from_user = UserPublicSerializer(read_only=True)
     to_user = UserPublicSerializer(read_only=True)
@@ -197,11 +234,18 @@ class DeleteAccountSerializer(serializers.Serializer):
 
 class PushSubscriptionSerializer(serializers.Serializer):
     endpoint = serializers.URLField(max_length=500)
-    keys = serializers.DictField(child=serializers.CharField())
+    keys = serializers.DictField(child=serializers.CharField(max_length=200))
+
+    def validate_endpoint(self, value):
+        if not is_push_endpoint(value):
+            raise serializers.ValidationError('Невідома push-служба.')
+        return value
 
     def validate_keys(self, value):
         if not value.get('p256dh') or not value.get('auth'):
             raise serializers.ValidationError('Потрібні ключі p256dh і auth.')
+        if len(value['auth']) > 100:
+            raise serializers.ValidationError('Некоректний ключ auth.')
         return value
 
     def save(self, **kwargs):

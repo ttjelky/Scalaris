@@ -1,29 +1,37 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
-import MapView from '../../components/Map/MapView';
-import useZoneSocket from '../../hooks/useZoneSocket';
-import TopBar from '../../components/TopBar/TopBar';
-import { ACTIVITIES } from '../../components/TopBar/activities';
 import BottomSheet from '../../components/BottomSheet/BottomSheet';
-import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
-import Onboarding from '../../components/Onboarding/Onboarding';
+import LiveScreen from '../../components/LiveScreen/LiveScreen';
 import MapFilters from '../../components/MapFilters/MapFilters';
-import { activeFilterCount, loadFilters, saveFilters } from '../../lib/mapFilters';
-import { shareLink } from '../../lib/share';
-import { shouldShowOnboarding } from '../../lib/onboarding';
+import NearbyRail from '../../components/NearbyRail/NearbyRail';
+import Onboarding from '../../components/Onboarding/Onboarding';
+import TopBar from '../../components/TopBar/TopBar';
+import sheetStyles from '../../components/BottomSheet/BottomSheet.module.css';
+import useCheckpointFeedback from '../../hooks/useCheckpointFeedback';
+import useConfirm from '../../hooks/useConfirm';
+import useToast from '../../hooks/useToast';
+import useZoneSocket from '../../hooks/useZoneSocket';
 import { t } from '../../i18n';
+import { CATEGORY_LABEL } from '../../lib/activityGlyphs';
+import { activeFilterCount } from '../../lib/mapFilters';
+import { centerAbove } from '../../lib/mapView';
+import { shouldShowOnboarding } from '../../lib/onboarding';
+import { hasLiveScreen, withCreator } from '../../lib/participants';
+import { shareLink } from '../../lib/share';
 import styles from './Home.module.css';
-
-import useGeoTracking from './hooks/useGeoTracking';
-import useZonePanel from './hooks/useZonePanel';
-import useOngoingActivity from './hooks/useOngoingActivity';
-import useFriendsFilter from './hooks/useFriendsFilter';
-import useBottomSheetDrag from './hooks/useBottomSheetDrag';
 import HomeSheetContent from './HomeSheetContent';
+import useBottomSheetDrag from './hooks/useBottomSheetDrag';
+import useCreateFlow, { STEPS } from './hooks/useCreateFlow';
+import useFriendsFilter from './hooks/useFriendsFilter';
+import useGeoTracking from './hooks/useGeoTracking';
+import useMapFilters from './hooks/useMapFilters';
+import useOngoingActivity from './hooks/useOngoingActivity';
+import usePendingJoin from './hooks/usePendingJoin';
+import useVisibility from './hooks/useVisibility';
+import useZonePanel from './hooks/useZonePanel';
+import MapStage from './MapStage';
 
 // Що показати в тості після створення — для кожної активності своє
 const CREATED_TOAST = {
@@ -33,76 +41,40 @@ const CREATED_TOAST = {
   quest: 'Квест почався — рахуємо кілометри',
 };
 
+// приблизна висота шторки на кроці «Де» — щоб мітка була над нею
+const FORM_HEIGHT = 260;
+const STEP_LABEL = { place: 'Де', when: 'Коли', who: 'З ким', about: 'Про зону' };
+
+/** Головна: карта, шторка знизу і все, що між ними. */
 export default function Home() {
-  const { user, updateUser, isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const mapRef = useRef(null);
 
-  const [togglingVisibility, setTogglingVisibility] = useState(false);
-  const [toast, setToast] = useState(null);
-  const [hideNonParticipants, setHideNonParticipants] = useState(false);
-  const [activeActivityId, setActiveActivityId] = useState(null);
+  const [toast, showToast] = useToast();
+  const confirm = useConfirm();
+  const [filters, setFilters] = useMapFilters();
   const [sheetState, setSheetState] = useState('collapsed');
-  // діалог підтвердження: { title, text, confirmLabel, loadingLabel, action }
-  const [confirm, setConfirm] = useState(null);
-  const [confirming, setConfirming] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(shouldShowOnboarding);
-  // фільтри карти (зберігаються на пристрої) і обрана відкрита активність
-  const [filters, setFiltersState] = useState(loadFilters);
   const [showFilters, setShowFilters] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(shouldShowOnboarding);
+  const [hideNonParticipants, setHideNonParticipants] = useState(false);
+  // «Що почнемо?» після кнопки «Почати»
+  const [isPicking, setIsPicking] = useState(false);
+  // екран кросу чи квесту згорнули до карти: номер активності, щоб наступна відкрилась знову
+  const [minimizedId, setMinimizedId] = useState(null);
+  // відкрита активність, обрана на карті
   const [selectedOpen, setSelectedOpen] = useState(null);
-  const [openPreset, setOpenPreset] = useState(false);
-  const setFilters = useCallback((next) => {
-    setFiltersState((prev) => {
-      const value = typeof next === 'function' ? next(prev) : next;
-      saveFilters(value);
-      return value;
-    });
-  }, []);
 
-  const toastTimer = useRef(null);
-  const showToast = useCallback((message) => {
-    setToast(message);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3500);
-  }, []);
-  useEffect(() => () => clearTimeout(toastTimer.current), []);
-
-  const {
-    position,
-    error,
-    loading,
-    nearbyUsers,
-    activeZones,
-    setActiveZones,
-    hiddenZoneIds,
-    setHiddenZoneIds,
-    refreshNearby,
-    openActivities,
-  } = useGeoTracking(isAuthenticated);
-
+  usePendingJoin();
+  const visibility = useVisibility(showToast);
+  const geo = useGeoTracking(isAuthenticated);
+  const { position, nearbyUsers, refreshNearby } = geo;
+  const flow = useCreateFlow(position);
+  const { draft } = flow;
   const { deletedZoneIds } = useZoneSocket();
 
-  const activeActivity = useMemo(
-    () => ACTIVITIES.find((a) => a.id === activeActivityId) || null,
-    [activeActivityId]
-  );
-
-  const {
-    ongoingActivity,
-    setOngoingActivity,
-    ongoingElapsed,
-    isCreator,
-    leaving,
-    ongoingDistanceLabel,
-    ongoingParticipantsCount,
-    gatheringMapData,
-    checkpointsMapData,
-    handleLeaveActivity,
-    handleDeleteActivity,
-    incomingMessages,
-  } = useOngoingActivity({
+  const ongoing = useOngoingActivity({
     user,
     position,
     setSheetState,
@@ -110,61 +82,47 @@ export default function Home() {
     onNotice: showToast,
     // фініш — одразу на екран результатів (kudos, «додати в друзі»)
     onEnded: (activity, reason) => {
-      if (reason === 'completed') navigate(`/results/${activity.id}`);
+      if (reason === 'completed') navigate(`/results/${activity.id}`, { state: { justFinished: true } });
+    },
+  });
+  const { ongoingActivity, setOngoingActivity, isCreator } = ongoing;
+  const hasActivity = Boolean(ongoingActivity);
+  const me = hasActivity ? withCreator(ongoingActivity).find((p) => p.id === user?.id) : null;
+  const canGoLive = hasLiveScreen(ongoingActivity);
+  const isLive = canGoLive && minimizedId !== ongoingActivity.id;
+
+  useCheckpointFeedback({
+    activityId: ongoingActivity?.id,
+    passed: me?.passed_checkpoints?.length || 0,
+    total: ongoingActivity?.checkpoints?.length || 0,
+    onPass: ({ passed, finished }) => {
+      showToast(finished ? t('Фініш! Ти пройшов(ла) всі чекпоінти 🎉') : t('Чекпоінт {n} пройдено', { n: passed }));
     },
   });
 
-  const {
-    friendsOnly,
-    nearbyUsersFiltered,
-    nearbyCount,
-    filterLabel,
-  } = useFriendsFilter({ nearbyUsers, ongoingActivity, hideNonParticipants, filters });
+  const people = useFriendsFilter({ nearbyUsers, ongoingActivity, hideNonParticipants, filters });
 
-  // відкриті активності — лише ті типи, що увімкнені у фільтрах; свою поточну не дублюємо
-  const visibleOpen = useMemo(
-    () => (openActivities || []).filter((a) => filters[a.category] !== false && a.id !== ongoingActivity?.id),
-    [openActivities, filters, ongoingActivity?.id],
-  );
-
-  const {
-    selectedZone,
-    setSelectedZone,
-    visibleZones,
-    isZoneCreator,
-    zoneParticipantsCount,
-    deleting: deletingZone,
-    handleZoneClick,
-    handleHideZone,
-    handleDeleteZone,
-  } = useZonePanel({
-    activeZones,
-    setActiveZones,
-    hiddenZoneIds,
-    setHiddenZoneIds,
+  const zones = useZonePanel({
+    activeZones: geo.activeZones,
+    setActiveZones: geo.setActiveZones,
+    hiddenZoneIds: geo.hiddenZoneIds,
+    setHiddenZoneIds: geo.setHiddenZoneIds,
     deletedZoneIds,
     user,
     setSheetState,
+    onNotice: showToast,
+  });
+  const { selectedZone, setSelectedZone } = zones;
+
+  const sheet = useBottomSheetDrag({
+    sheetState, setSheetState, activeActivity: draft, onCloseActiveForm: flow.close,
   });
 
-  const handleCancelCreate = () => setActiveActivityId(null);
-
-  const {
-    isDragging,
-    isClosing,
-    sheetRef,
-    handlePointerDown,
-    handlePointerMove,
-    finishDrag,
-    handleHeaderClick,
-    handleHeaderMenuToggle,
-    handleSidebarMenuToggle,
-  } = useBottomSheetDrag({
-    sheetState,
-    setSheetState,
-    activeActivity,
-    onCloseActiveForm: handleCancelCreate,
-  });
+  // відкриті активності — лише ті типи, що увімкнені у фільтрах; свою поточну не дублюємо
+  const visibleOpen = useMemo(
+    () => geo.openActivities.filter((a) => filters[a.category] !== false && a.id !== ongoingActivity?.id),
+    [geo.openActivities, filters, ongoingActivity?.id],
+  );
 
   // Прийшли зі сповіщень після «Прийняти» — одразу розгортаємо активність
   useEffect(() => {
@@ -174,25 +132,46 @@ export default function Home() {
     }
   }, [location.state, location.pathname, ongoingActivity?.id, navigate]);
 
-  const canCreateActivity = !ongoingActivity;
+  // ---------- Шторка: у ній завжди щось одне ----------
+  const picking = isPicking && sheetState === 'expanded' && !hasActivity;
 
-  // запрошення посиланням: після входу/реєстрації повертаємо на /join/<код>
-  useEffect(() => {
-    let code = null;
-    try {
-      code = sessionStorage.getItem('scalaris:join');
-      sessionStorage.removeItem('scalaris:join');
-    } catch {
-      // без сховища
-    }
-    if (code) navigate(`/join/${code}`, { replace: true });
-  }, [navigate]);
-
-  const handleOpenClick = (activity) => {
+  const openInSheet = ({ open = null, pick = false }) => {
     setSelectedZone(null);
-    setActiveActivityId(null);
-    setSelectedOpen(activity);
+    setSelectedOpen(open);
+    setIsPicking(pick);
     setSheetState('expanded');
+  };
+
+  const closeSelection = () => {
+    setIsPicking(false);
+    setSelectedOpen(null);
+    setSelectedZone(null);
+    setSheetState('collapsed');
+  };
+
+  const startCreating = (type, options) => {
+    if (hasActivity) return;
+    openInSheet({});
+    flow.start(type, options);
+    centerAbove(mapRef.current, position, FORM_HEIGHT);
+  };
+
+  const recenter = () => centerAbove(mapRef.current, position, sheet.sheetRef.current?.offsetHeight);
+
+  const openZone = (zone) => {
+    setSelectedOpen(null);
+    setIsPicking(false);
+    zones.handleZoneClick(zone);
+  };
+
+  // ---------- Події активностей ----------
+  const handleCreated = (activity) => {
+    flow.close();
+    setSheetState('collapsed');
+    showToast(activity.scheduled_at ? t('Заплановано — нагадаємо перед стартом') : t(CREATED_TOAST[activity.category]));
+    // зона — не «поточна активність»: вона просто з'являється на карті
+    if (activity.category === 'zone') refreshNearby();
+    else setOngoingActivity(activity);
   };
 
   const handleJoined = (activity) => {
@@ -209,252 +188,195 @@ export default function Home() {
     refreshNearby();
   };
 
-  const handleCreateOpen = () => {
-    if (!canCreateActivity) return;
-    setSelectedZone(null);
-    setSelectedOpen(null);
-    setOpenPreset(true);
-    setActiveActivityId('gathering');
-    setSheetState('expanded');
-  };
-
   const handleInviteFriends = async () => {
     const result = await shareLink(window.location.origin, t('Ходімо разом — Scalaris'));
     if (result === 'copied') showToast(t('Посилання скопійовано'));
   };
 
-  const handlePillClick = (activity) => {
-    if (!canCreateActivity) return;
-    setSelectedZone(null);
-    setSelectedOpen(null);
-    setOpenPreset(false);
-    setActiveActivityId(activity.id);
-    setSheetState('expanded');
-  };
-
-  const handleViewProfile = (person) => {
-    navigate(`/profile/${person.id}`);
-  };
-
-  const recenterToMe = () => {
-    if (position && mapRef.current) {
-      try {
-        mapRef.current.setView(position, mapRef.current.getZoom(), { animate: true });
-      } catch {
-        // карта ще не готова
-      }
-    }
-  };
-
-  const visibleOnMap = user?.is_visible_on_map ?? true;
-  const hasActivity = !!ongoingActivity;
-
-  const toggleVisibility = async () => {
-    if (hasActivity) {
-      setHideNonParticipants((prev) => !prev);
-      return;
-    }
-    const next = !visibleOnMap;
-    updateUser({ is_visible_on_map: next });
-    setTogglingVisibility(true);
-    try {
-      await api.patch('/users/me/', { is_visible_on_map: next });
-      showToast(next ? t('Тебе знову видно на карті') : t('Тебе більше не видно на карті'));
-    } catch {
-      updateUser({ is_visible_on_map: !next });
-      showToast(t('Не вдалося змінити видимість'));
-    } finally {
-      setTogglingVisibility(false);
-    }
-  };
-
-  const handleActivityCreated = (activity) => {
-    setActiveActivityId(null);
-    setSheetState('collapsed');
-    showToast(t(CREATED_TOAST[activity.category] || 'Готово'));
-
-    if (activity.category === 'zone') {
-      // зона — не «поточна активність»: вона просто з'являється на карті
-      refreshNearby();
-      return;
-    }
-    setOngoingActivity(activity);
-  };
-
   // ---------- Підтвердження небезпечних дій ----------
-  const askLeave = () => setConfirm({
+  const askLeave = () => confirm.ask({
     title: isCreator ? t('Скасувати активність?') : t('Вийти з активності?'),
     text: isCreator
       ? t('Активність завершиться для всіх учасників.')
       : t('Інші продовжать без тебе. Повернутися можна буде лише за новим запрошенням.'),
     confirmLabel: isCreator ? t('Так, скасувати') : t('Так, вийти'),
     loadingLabel: t('Зачекай…'),
-    action: handleLeaveActivity,
+    action: ongoing.handleLeaveActivity,
   });
 
-  const askDeleteActivity = () => setConfirm({
+  const askDeleteActivity = () => confirm.ask({
     title: t('Видалити активність?'),
     text: t('Її буде видалено разом з історією та чатом. Цю дію не можна скасувати.'),
     confirmLabel: t('Так, видалити'),
     loadingLabel: t('Видаляємо…'),
-    action: handleDeleteActivity,
+    action: ongoing.handleDeleteActivity,
   });
 
-  const askDeleteZone = () => setConfirm({
+  const askDeleteZone = () => confirm.ask({
     title: t('Видалити зону?'),
     text: t('Зона зникне з карти для всіх. Цю дію не можна скасувати.'),
     confirmLabel: t('Так, видалити'),
     loadingLabel: t('Видаляємо…'),
-    action: () => handleDeleteZone(selectedZone),
+    action: () => zones.handleDeleteZone(selectedZone),
   });
 
-  const runConfirm = async () => {
-    if (!confirm) return;
-    setConfirming(true);
-    try {
-      await confirm.action();
-    } finally {
-      setConfirming(false);
-      setConfirm(null);
-    }
-  };
+  const shownZones = filters.zone ? zones.visibleZones : [];
+
+  // Що видно, навіть коли шторку згорнуто
+  let peek = null;
+  if (canGoLive && !draft && !selectedOpen) {
+    peek = (
+      <button type="button" className={sheetStyles.liveBtn} onClick={() => setMinimizedId(null)}>
+        {t('На весь екран')}
+      </button>
+    );
+  } else if (!hasActivity && !draft && !picking && !selectedOpen && !selectedZone) {
+    peek = (
+      <>
+        <NearbyRail
+          activities={visibleOpen}
+          zones={shownZones}
+          position={position}
+          onOpen={(activity) => openInSheet({ open: activity })}
+          onZone={openZone}
+          onJoined={handleJoined}
+          onRequested={(activity) => { showToast(t('Заявку надіслано — автор вирішить')); openInSheet({ open: { ...activity, my_status: 'requested' } }); refreshNearby(); }}
+          onError={showToast}
+        />
+        <button type="button" className={sheetStyles.startBtn} onClick={() => openInSheet({ pick: true })}>
+          {t('Почати')}
+        </button>
+      </>
+    );
+  }
 
   return (
     <div className={styles.screen}>
       <TopBar
         user={user}
-        position={position}
-        togglingVisibility={togglingVisibility}
-        hasActivity={hasActivity}
-        hideNonParticipants={hideNonParticipants}
-        visibleOnMap={visibleOnMap}
-        friendsOnly={friendsOnly}
-        activeActivityId={activeActivityId}
-        canCreateActivity={canCreateActivity}
-        onPillClick={handlePillClick}
-        onHeaderMenuToggle={handleHeaderMenuToggle}
-        onSidebarMenuToggle={handleSidebarMenuToggle}
-        onRecenter={recenterToMe}
-        onToggleVisibility={toggleVisibility}
-        onToggleFriendsOnly={() => setFilters((f) => ({ ...f, people: true, friendsOnly: !f.friendsOnly }))}
-        onOpenFilters={() => setShowFilters(true)}
-        filtersActive={activeFilterCount(filters)}
+        onMenuToggle={sheet.handleMenuToggle}
+        mapButtons={{
+          position,
+          filtersActive: activeFilterCount(filters) + (visibility.visible ? 0 : 1),
+          onRecenter: recenter,
+          onOpenFilters: () => setShowFilters(true),
+        }}
       />
 
-      <div className={styles.mapWrap}>
-        {loading && (
-          <div className={styles.overlayState}>
-            <div className="lane" aria-hidden="true">
-              <span className="lane__dot" />
-            </div>
-            <p>{t('Визначаємо твою геопозицію…')}</p>
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className={styles.overlayState}>
-            <p>{error}</p>
-          </div>
-        )}
-
-        {!loading && !error && position && (
-          <MapView
-            ref={mapRef}
-            position={position}
-            nearbyUsers={nearbyUsersFiltered}
-            zones={filters.zone ? visibleZones : []}
-            openActivities={visibleOpen}
-            onOpenActivityClick={handleOpenClick}
-            onZoneClick={(zone) => { setSelectedOpen(null); handleZoneClick(zone); }}
-            gathering={gatheringMapData}
-            checkpoints={checkpointsMapData}
-            onViewProfile={handleViewProfile}
-          />
-        )}
-      </div>
+      <MapStage
+        mapRef={mapRef}
+        position={position}
+        loading={geo.loading}
+        error={geo.error}
+        nearbyUsers={people.nearbyUsersFiltered}
+        draft={flow.mapDraft}
+        zones={shownZones}
+        openActivities={visibleOpen}
+        // поки ставлять точку, чужі маркери не перехоплюють дотик
+        onOpenActivityClick={(activity) => { if (!draft) openInSheet({ open: activity }); }}
+        onZoneClick={(zone) => { if (!draft) openZone(zone); }}
+        gathering={ongoing.gatheringMapData}
+        checkpoints={ongoing.checkpointsMapData}
+        onViewProfile={(person) => navigate(`/profile/${person.id}`)}
+      />
 
       <BottomSheet
-        sheetRef={sheetRef}
+        sheetRef={sheet.sheetRef}
         sheetState={sheetState}
-        isDragging={isDragging}
-        isClosing={isClosing}
-        hasActiveActivity={!!activeActivity}
-        activeActivityLabel={activeActivity ? t(activeActivity.label) : ''}
-        ongoingActivity={ongoingActivity}
-        ongoingElapsed={ongoingElapsed}
-        ongoingDistanceLabel={ongoingDistanceLabel}
-        ongoingParticipantsCount={ongoingParticipantsCount}
-        selectedZone={selectedZone}
-        zoneParticipantsCount={zoneParticipantsCount}
-        selectedOpen={selectedOpen}
-        onOpenBack={() => { setSelectedOpen(null); setSheetState('collapsed'); }}
-        nearbyCount={nearbyCount}
-        filterLabel={filterLabel}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={finishDrag}
-        onPointerCancel={finishDrag}
-        onHeaderClick={handleHeaderClick}
-        onZoneBack={() => { setSelectedZone(null); setSheetState('collapsed'); }}
+        isDragging={sheet.isDragging}
+        isClosing={sheet.isClosing}
+        onPointerDown={sheet.handlePointerDown}
+        onPointerMove={sheet.handlePointerMove}
+        onPointerUp={sheet.finishDrag}
+        onPointerCancel={sheet.finishDrag}
+        onHeaderClick={sheet.handleHeaderClick}
         onScrimClick={() => setSheetState('collapsed')}
+        hasActiveActivity={Boolean(draft)}
+        activeActivityLabel={draft ? t(CATEGORY_LABEL[draft.type]) : ''}
+        activeActivityStep={draft ? t(STEP_LABEL[STEPS[draft.type][draft.step]]) : ''}
+        onFormBack={draft?.step > 0 ? () => flow.goTo(draft.step - 1) : null}
+        onFormClose={sheet.closeForm}
+        isPicking={picking}
+        onPickClose={closeSelection}
+        ongoingActivity={ongoingActivity}
+        ongoingElapsed={ongoing.ongoingElapsed}
+        ongoingDistanceLabel={ongoing.ongoingDistanceLabel}
+        ongoingParticipantsCount={ongoing.ongoingParticipantsCount}
+        selectedZone={selectedZone}
+        zoneParticipantsCount={zones.zoneParticipantsCount}
+        onZoneBack={closeSelection}
+        selectedOpen={selectedOpen}
+        onOpenBack={closeSelection}
+        nearbyCount={people.nearbyCount}
+        happeningCount={visibleOpen.length + shownZones.length}
+        peek={peek}
+        filterLabel={people.filterLabel}
       >
         <HomeSheetContent
-          activeActivity={activeActivity}
-          position={position}
-          nearbyUsers={nearbyUsers}
-          onCancelCreate={handleCancelCreate}
-          onActivityCreated={handleActivityCreated}
-          ongoingActivity={ongoingActivity}
-          setOngoingActivity={setOngoingActivity}
-          ongoingElapsed={ongoingElapsed}
-          isCreator={isCreator}
-          leaving={leaving}
-          onLeaveActivity={askLeave}
-          onDeleteActivity={askDeleteActivity}
-          incomingMessages={incomingMessages}
-          currentUser={user}
-          selectedZone={selectedZone}
-          isZoneCreator={isZoneCreator}
-          deletingZone={deletingZone}
-          onHideZone={() => handleHideZone(selectedZone)}
-          onDeleteZone={askDeleteZone}
-          nearbyUsersFiltered={nearbyUsersFiltered}
-          friendsOnly={friendsOnly}
-          sheetState={sheetState}
+          createProps={{ draft, flow, position, nearbyUsers, onLocate: () => {
+            flow.movePoint(0, position);
+            centerAbove(mapRef.current, position, FORM_HEIGHT);
+          }, onCreated: handleCreated }}
+          onPick={picking ? (type) => startCreating(type) : null}
           selectedOpen={selectedOpen}
-          canJoin={canCreateActivity}
-          onJoined={handleJoined}
-          onRequested={handleRequested}
-          onNotice={showToast}
-          openPreset={openPreset}
-          onCreateOpen={canCreateActivity ? handleCreateOpen : null}
-          onInviteFriends={handleInviteFriends}
+          openProps={{ canJoin: !hasActivity, onJoined: handleJoined, onRequested: handleRequested }}
+          ongoingActivity={ongoingActivity}
+          ongoingProps={{
+            setOngoingActivity,
+            ongoingElapsed: ongoing.ongoingElapsed,
+            isCreator,
+            leaving: ongoing.leaving,
+            onLeave: askLeave,
+            onDelete: askDeleteActivity,
+            incomingMessages: ongoing.incomingMessages,
+            syncVersion: ongoing.syncVersion,
+            currentUser: user,
+            nearbyUsers,
+            position,
+            onNotice: showToast,
+          }}
+          selectedZone={selectedZone}
+          zoneProps={{
+            isZoneCreator: zones.isZoneCreator,
+            deleting: zones.deleting,
+            onHide: () => zones.handleHideZone(selectedZone),
+            onDelete: askDeleteZone,
+            currentUser: user,
+            position,
+          }}
+          nearbyProps={{
+            nearbyUsersFiltered: people.nearbyUsersFiltered,
+            friendsOnly: people.friendsOnly,
+            sheetState,
+            onCreateOpen: hasActivity ? null : () => startCreating('gathering', { open: true }),
+            onInviteFriends: handleInviteFriends,
+          }}
         />
       </BottomSheet>
 
-      {toast && (
-        <div className={styles.toast} role="status" aria-live="polite">
-          {toast}
-        </div>
-      )}
-
-      {confirm && createPortal(
-        <ConfirmDialog
-          title={confirm.title}
-          text={confirm.text}
-          confirmLabel={confirm.confirmLabel}
-          loadingLabel={confirm.loadingLabel}
-          loading={confirming}
-          onConfirm={runConfirm}
-          onCancel={() => setConfirm(null)}
-        />,
-        document.body,
-      )}
-
+      {toast && <div className={`${styles.toast} ${isLive ? styles.toastLive : ''}`} role="status" aria-live="polite">{toast}</div>}
+      {confirm.dialog}
       {showFilters && (
-        <MapFilters filters={filters} onChange={setFilters} onClose={() => setShowFilters(false)} />
+        <MapFilters
+          filters={filters}
+          onChange={setFilters}
+          onClose={() => setShowFilters(false)}
+          visibility={visibility}
+          participants={hasActivity ? {
+            only: hideNonParticipants, onToggle: () => setHideNonParticipants((prev) => !prev),
+          } : null}
+        />
       )}
-
+      {isLive && !showOnboarding && (
+        <LiveScreen
+          activity={ongoingActivity}
+          elapsed={ongoing.ongoingElapsed}
+          me={me}
+          position={position}
+          onMap={() => { setMinimizedId(ongoingActivity.id); setSheetState('collapsed'); }}
+          onMore={() => { setMinimizedId(ongoingActivity.id); setSheetState('expanded'); }}
+        />
+      )}
       {showOnboarding && <Onboarding onDone={() => setShowOnboarding(false)} />}
     </div>
   );

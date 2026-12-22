@@ -14,7 +14,7 @@ function renderList(props) {
 describe('NearbyUsersList', () => {
   it('shows the radius hint text', () => {
     renderList({ nearbyUsersFiltered: [], friendsOnly: false, sheetState: 'collapsed' })
-    expect(screen.getByText(/Радіус 5 км/)).toBeInTheDocument()
+    expect(screen.getByText('Люди в радіусі 5 км')).toBeInTheDocument()
   })
 
   it('shows a generic empty message when not filtering by friends', () => {

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   acceptFriendRequest,
   rejectFriendRequest,
@@ -119,7 +118,7 @@ export default function FriendActionButton({ userId, friendshipStatus, friendReq
           {loading ? t('Видаляємо…') : t('Видалити з друзів')}
         </button>
 
-        {confirmingRemove && createPortal(
+        {confirmingRemove && (
           <ConfirmDialog
             title={t('Видалити з друзів?')}
             text={t('Ви більше не будете бачити одне одного у списку друзів. Надіслати запит повторно можна буде будь-коли.')}
@@ -128,8 +127,7 @@ export default function FriendActionButton({ userId, friendshipStatus, friendReq
             loading={loading}
             onConfirm={onRemoveFriend}
             onCancel={() => setConfirmingRemove(false)}
-          />,
-          document.body,
+          />
         )}
       </div>
     );

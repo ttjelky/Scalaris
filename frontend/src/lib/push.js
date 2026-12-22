@@ -49,9 +49,11 @@ export async function enablePush() {
 }
 
 export async function disablePush() {
-  const reg = await registration();
-  const sub = await reg.pushManager.getSubscription();
+  if (!isPushSupported()) return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;
-  await api.delete('/users/me/push/', { data: { endpoint: sub.endpoint } });
+  // спершу в браузері: навіть без мережі сюди більше нічого не прийде
   await sub.unsubscribe();
+  await api.delete('/users/me/push/', { data: { endpoint: sub.endpoint } });
 }

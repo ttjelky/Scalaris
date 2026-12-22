@@ -1,4 +1,4 @@
-import { PhoneIcon } from './icons';
+import { PhoneIcon } from '../../components/icons';
 import styles from './ProfilePhoneRow.module.css';
 
 import { t } from '../../i18n';

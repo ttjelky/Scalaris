@@ -1,16 +1,14 @@
-import { Circle, Tooltip } from 'react-leaflet';
-import { t } from '../../i18n';
+import { Fragment } from 'react';
+import { Circle, Marker } from 'react-leaflet';
+import { makeActivityPin } from './icons';
 
-import './ZonesLayer.module.css';
-
-// Колір кола задає CSS (.map-zone в icons.module.css) від токена --accent —
+// Колір кола задає CSS (.map-zone в icons.module.css) від токена --pin-zone —
 // тут лише запасний, на випадок якщо стилі ще не підвантажились
 const ZONE_PATH_OPTIONS = {
-  color: '#c6f135',
-  fillColor: '#c6f135',
+  color: '#a9a4f2',
+  fillColor: '#a9a4f2',
   fillOpacity: 0.18,
   weight: 2,
-  className: 'map-zone',
 };
 
 export default function ZonesLayer({ zones, onZoneClick }) {
@@ -18,22 +16,24 @@ export default function ZonesLayer({ zones, onZoneClick }) {
 
   return zones.map((zone) => {
     const live = zone.present_count > 0;
+    const select = { click: () => onZoneClick?.(zone) };
     return (
-      <Circle
-        key={`${zone.id}-${live}`}
-        center={[zone.latitude, zone.longitude]}
-        radius={zone.radius || 80}
-        pathOptions={live ? { ...ZONE_PATH_OPTIONS, className: 'map-zone map-zone--live' } : ZONE_PATH_OPTIONS}
-        eventHandlers={{
-          click: () => onZoneClick?.(zone),
-        }}
-      >
-        {live && (
-          <Tooltip permanent direction="center" className="map-zone-label">
-            {t('● {n} тут', { n: zone.present_count })}
-          </Tooltip>
-        )}
-      </Circle>
+      <Fragment key={`${zone.id}-${live}`}>
+        <Circle
+          center={[zone.latitude, zone.longitude]}
+          radius={zone.radius || 80}
+          className={live ? 'map-zone map-zone--live' : 'map-zone'}
+          pathOptions={ZONE_PATH_OPTIONS}
+          eventHandlers={select}
+        />
+        {/* число на маркері — скільки людей у зоні просто зараз */}
+        <Marker
+          position={[zone.latitude, zone.longitude]}
+          icon={makeActivityPin('zone', { live, badge: live ? String(zone.present_count) : '' })}
+          title={zone.title}
+          eventHandlers={select}
+        />
+      </Fragment>
     );
   });
 }

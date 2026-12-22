@@ -13,15 +13,17 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 django_asgi_app = get_asgi_application()
 
 from channels.routing import ProtocolTypeRouter, URLRouter  # noqa: E402
-from channels.security.websocket import AllowedHostsOriginValidator  # noqa: E402
+from channels.security.websocket import OriginValidator  # noqa: E402
+from django.conf import settings  # noqa: E402
 
 import api.routing  # noqa: E402
 
 application = ProtocolTypeRouter({
     'http': django_asgi_app,
-    # Origin сокета має збігатися з ALLOWED_HOSTS — сторонній сайт не відкриє
-    # сокет від імені користувача. Авторизація — першим повідомленням (див. consumers.py).
-    'websocket': AllowedHostsOriginValidator(
-        URLRouter(api.routing.websocket_urlpatterns)
+    # Origin сокета — наш хост або адреса фронту (він може жити на іншому домені).
+    # Авторизація — першим повідомленням (див. consumers.py).
+    'websocket': OriginValidator(
+        URLRouter(api.routing.websocket_urlpatterns),
+        [*settings.ALLOWED_HOSTS, *settings.CORS_ALLOWED_ORIGINS],
     ),
 })

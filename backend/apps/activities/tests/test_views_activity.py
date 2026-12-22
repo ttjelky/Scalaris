@@ -213,11 +213,11 @@ class ActivityViewSetTests(BaseActivityTestCase):
         self.assertIn(cp1.pk, response.data['passed'])
 
     def test_near_me_orders_by_distance(self):
-        close = Activity.objects.create(
+        Activity.objects.create(
             creator=self.alice, title='Close', point=make_point(KYIV_LAT + 0.001, KYIV_LNG),
             started_at=timezone.now(), category=Activity.Category.GATHERING,
         )
-        far = Activity.objects.create(
+        Activity.objects.create(
             creator=self.alice, title='Far', point=make_point(KYIV_LAT + 0.02, KYIV_LNG),
             started_at=timezone.now(), category=Activity.Category.GATHERING,
         )
@@ -262,7 +262,7 @@ class ActivityViewSetTests(BaseActivityTestCase):
         self.assertEqual(len(response.data['zones']), 0)
 
     def test_nearby_zones_includes_friends_only_zone_for_creator(self):
-        zone = Activity.objects.create(
+        Activity.objects.create(
             creator=self.alice, title='Private zone', point=make_point(KYIV_LAT, KYIV_LNG),
             started_at=timezone.now(), category=Activity.Category.ZONE,
             live_status=Activity.LiveStatus.ACTIVE, is_friends_only=True,
@@ -276,7 +276,7 @@ class ActivityViewSetTests(BaseActivityTestCase):
         self.assertEqual(zones[0]['title'], 'Private zone')
 
     def test_nearby_zones_excludes_friends_only_zone_for_non_friend(self):
-        zone = Activity.objects.create(
+        Activity.objects.create(
             creator=self.bob, title='Bob private zone', point=make_point(KYIV_LAT, KYIV_LNG),
             started_at=timezone.now(), category=Activity.Category.ZONE,
             live_status=Activity.LiveStatus.ACTIVE, is_friends_only=True,
@@ -288,7 +288,7 @@ class ActivityViewSetTests(BaseActivityTestCase):
         self.assertEqual(len(response.data['zones']), 0)
 
     def test_nearby_zones_includes_friends_only_zone_for_friend(self):
-        zone = Activity.objects.create(
+        Activity.objects.create(
             creator=self.bob, title='Bob zone', point=make_point(KYIV_LAT, KYIV_LNG),
             started_at=timezone.now(), category=Activity.Category.ZONE,
             live_status=Activity.LiveStatus.ACTIVE, is_friends_only=True,

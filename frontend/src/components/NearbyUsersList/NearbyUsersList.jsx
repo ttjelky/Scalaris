@@ -2,14 +2,13 @@ import { Link } from 'react-router-dom';
 import { formatMeters } from '../../utils/activity';
 import { NEARBY_RADIUS_KM } from '../../pages/Home/hooks/useGeoTracking';
 import { t } from '../../i18n';
+import Avatar from '../Avatar/Avatar';
 import styles from '../BottomSheet/BottomSheet.module.css';
 
 export default function NearbyUsersList({ nearbyUsersFiltered, friendsOnly, sheetState, onCreateOpen, onInviteFriends }) {
   return (
     <>
-      <p className={styles.heroText}>
-        {t('Радіус {n} км. Приєднуйся до когось поруч або чекай, поки хтось приєднається до тебе.', { n: NEARBY_RADIUS_KM })}
-      </p>
+      <p className={styles.ongoingParticipantsTitle}>{t('Люди в радіусі {n} км', { n: NEARBY_RADIUS_KM })}</p>
 
       <div className={styles.userList} key={sheetState}>
         {nearbyUsersFiltered.length === 0 ? (
@@ -35,11 +34,7 @@ export default function NearbyUsersList({ nearbyUsersFiltered, friendsOnly, shee
         ) : (
           nearbyUsersFiltered.map((person) => (
             <Link className={styles.userCard} key={person.id} to={`/profile/${person.id}`}>
-              {person.avatar ? (
-                <img src={person.avatar} alt="" className={styles.userAvatarImg} />
-              ) : (
-                <div className={styles.userAvatar}>{person.username?.slice(0, 1).toUpperCase()}</div>
-              )}
+              <Avatar person={person} img={styles.userAvatarImg} fallback={styles.userAvatar} />
               <div className={styles.userMeta}>
                 <div className={styles.userName}>{person.username}</div>
                 <div className={`${styles.userStatus} ${person.is_online ? styles.userStatusOnline : ''}`}>

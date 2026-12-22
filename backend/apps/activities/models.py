@@ -116,17 +116,30 @@ class Activity(models.Model):
         ends_at = self.ends_at
         return bool(ends_at and (now or timezone.now()) >= ends_at)
 
+    @property
+    def is_live(self):
+        """Ще не завершена й не скасована (іде або чекає старту)."""
+        return self.live_status in (self.LiveStatus.ACTIVE, self.LiveStatus.PENDING)
+
+    def _finish(self, new_status, reason):
+        """Перевести в кінцевий статус рівно один раз, навіть якщо двоє
+        запитів завершують активність одночасно. True — якщо це зробили ми."""
+        now = timezone.now()
+        changed = Activity.objects.filter(
+            pk=self.pk, live_status__in=[self.LiveStatus.ACTIVE, self.LiveStatus.PENDING],
+        ).update(live_status=new_status, completed_at=now)
+        if not changed:
+            self.refresh_from_db(fields=['live_status', 'completed_at'])
+            return False
+        self.live_status = new_status
+        self.completed_at = now
+        from api.consumers import notify_activity_cancelled
+        notify_activity_cancelled(self.pk, reason=reason)
+        return True
+
     def complete(self):
         """Завершити live-активність (вичерпано час або всі на місці)."""
-        if self.live_status in (self.LiveStatus.ACTIVE, self.LiveStatus.PENDING):
-            self.live_status = self.LiveStatus.COMPLETED
-            self.completed_at = timezone.now()
-            self.save(update_fields=['live_status', 'completed_at'])
-            try:
-                from api.consumers import notify_activity_cancelled
-                notify_activity_cancelled(self.pk, reason='completed')
-            except Exception:
-                pass
+        return self._finish(self.LiveStatus.COMPLETED, 'completed')
 
     def is_participant(self, user):
         """Творець або запрошений, який не відхилив і не вийшов.
@@ -143,7 +156,10 @@ class Activity(models.Model):
         ).exists()
 
     def activate_if_needed(self):
-        """Викликати після першого accept запрошення."""
+        """Викликати після першого accept запрошення. Запланована на майбутнє
+        активність чекає свого часу — її запускає services.start_scheduled."""
+        if self.scheduled_at and self.scheduled_at > timezone.now():
+            return
         if self.live_status == self.LiveStatus.PENDING:
             self.live_status = self.LiveStatus.ACTIVE
             self.activated_at = timezone.now()
@@ -151,38 +167,33 @@ class Activity(models.Model):
 
     def cancel(self):
         """
-        Творець виходить/завершує свій live-збір достроково (кнопка «Вийти»
-        на фронті). completed_at тут використовується як загальний
-        "коли перестав бути live", незалежно від причини завершення.
+        Творець скасовує активність: ту, що вже йде, або заплановану.
+        completed_at тут використовується як загальний "коли перестав бути
+        live", незалежно від причини завершення.
         """
-        if self.live_status == self.LiveStatus.ACTIVE:
-            self.live_status = self.LiveStatus.CANCELLED
-            self.completed_at = timezone.now()
-            self.save(update_fields=['live_status', 'completed_at'])
-
-            # Real-time WebSocket: notify all participants that activity is cancelled
-            try:
-                from api.consumers import notify_activity_cancelled
-                notify_activity_cancelled(self.pk)
-            except Exception:
-                pass
+        return self._finish(self.LiveStatus.CANCELLED, 'cancelled')
 
     def maybe_complete(self):
         """
-        Завершити, коли всі 'accepted'-запрошені прийшли ('arrived').
-        Creator у списку Invitation не фігурує (він не запрошує сам себе),
-        тому враховуємо лише запрошених — creator вважається учасником
-        завжди і окремо позначається arrived на рівні view/serializer.
+        Завершити, коли всі свою частину зробили:
+          • збір — усі, хто прийняв запрошення, на місці (автор у списку
+            запрошених не фігурує, тож враховуємо лише запрошених);
+          • крос — усі учасники, разом з автором, пройшли останній чекпоінт.
+        Квест завершується лише за часом: хто пройде більше.
         """
-        if self.category != self.Category.GATHERING:
-            # крос і квест завершуються часом, а не прибуттям
+        if self.live_status != self.LiveStatus.ACTIVE:
             return
-        live_invitations = self.invitations.exclude(to_user_id=self.creator_id).filter(
-            status__in=[Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED]
+        running = self.invitations.filter(
+            status__in=[Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED],
         )
-        if live_invitations.exists() and all(
-            inv.status == Invitation.Status.ARRIVED for inv in live_invitations
-        ):
+        if self.category == self.Category.GATHERING:
+            running = running.exclude(to_user_id=self.creator_id)
+            unfinished = running.filter(status=Invitation.Status.ACCEPTED)
+        elif self.category == self.Category.CROSS:
+            unfinished = running.filter(finished_at__isnull=True)
+        else:
+            return
+        if running.exists() and not unfinished.exists():
             self.complete()
 
 
@@ -308,6 +319,8 @@ class Invitation(models.Model):
     arrived_at = models.DateTimeField(null=True, blank=True)
     # Квест: скільки метрів учасник пройшов, поки активність була live
     distance_m = models.FloatField(default=0)
+    # Крос і квест: пройдений шлях [[lat, lng], …] для екрана фінішу. Бачить лише сам учасник
+    track = models.JSONField(default=list, blank=True)
     # Крос: коли пройдено останній чекпоінт (фініш)
     finished_at = models.DateTimeField(null=True, blank=True)
     # «Запізнююсь на N хв» і коли про це повідомив
@@ -345,26 +358,26 @@ class Invitation(models.Model):
         self.status = self.Status.ARRIVED
         self.arrived_at = timezone.now()
         self.save(update_fields=['status', 'arrived_at'])
-        self.activity.maybe_complete()
         self._notify_participants()
+        self.activity.maybe_complete()
 
     def leave(self):
         self.status = self.Status.LEFT
         self.save(update_fields=['status'])
         self._notify_participants()
+        # решта вже могла дійти — чекали лише на того, хто вийшов
+        self.activity.maybe_complete()
 
     def _notify_participants(self):
         """Broadcast participant status change to all WebSocket subscribers."""
-        try:
-            from api.consumers import notify_activity_participants
-            notify_activity_participants(self.activity_id, participant_payload(self), self.activity.live_status)
-        except Exception:
-            pass
+        from api.consumers import notify_activity_participants
+        notify_activity_participants(self.activity_id, participant_payload(self), self.activity.live_status)
 
 
-def participant_payload(invitation):
+def participant_payload(invitation, with_distance=True):
     """Повний опис учасника — однаковий у REST і WebSocket, щоб фронт
-    не втрачав аватар чи прогрес, коли приходить оновлення з сокета."""
+    не втрачав аватар чи прогрес, коли приходить оновлення з сокета.
+    with_distance=False — для сторонніх: де зараз учасник, їх не стосується."""
     user = invitation.to_user
     return {
         'id': user.pk,
@@ -373,14 +386,14 @@ def participant_payload(invitation):
         'status': invitation.status,
         'is_creator': invitation.activity.creator_id == user.pk,
         'passed_checkpoints': sorted(
-            invitation.passed_checkpoints.values_list('checkpoint_id', flat=True)
+            passed.checkpoint_id for passed in invitation.passed_checkpoints.all()
         ),
         'distance_km': round(invitation.distance_m / 1000, 2),
         'finished_at': invitation.finished_at.isoformat() if invitation.finished_at else None,
         'late_minutes': invitation.late_minutes,
         'suspicious': invitation.suspicious,
         # відстань до точки збору (для «буде за ~N хв»): лише зі свіжої позиції
-        'distance_to_point_m': _distance_to_point(user, invitation.activity),
+        'distance_to_point_m': _distance_to_point(user, invitation.activity) if with_distance else None,
     }
 
 

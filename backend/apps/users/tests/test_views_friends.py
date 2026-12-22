@@ -84,7 +84,7 @@ class FriendSystemTests(BaseAPITestCase):
 
     def test_unrelated_user_cannot_reject_request(self):
         fr = FriendRequest.objects.create(from_user=self.alice, to_user=self.bob)
-        charlie = self.create_user(username='charlie', email='charlie@example.com')
+        self.create_user(username='charlie', email='charlie@example.com')
         self._login_as('charlie')
         response = self.client.delete(f'/api/users/friend-requests/{fr.pk}/reject/')
         self.assertEqual(response.status_code, 404)

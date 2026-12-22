@@ -1,45 +1,26 @@
-import L from 'leaflet';
-
-// Тайли карти — одне джерело для головної карти й карт у формах.
+// Підкладка карти — одне місце для всіх карт застосунку.
 //
-// Раніше були CARTO basemaps, але тепер вони без API-ключа віддають заглушку
-// «API KEY REQUIRED». Тому за замовчуванням — OpenStreetMap, а спокійний
-// монохромний вигляд (і темна версія) робиться CSS-фільтром у base.css
-// (.leaflet-tile-pane). Свій сервер тайлів можна задати в .env:
-//   VITE_MAP_TILES=https://.../{z}/{x}/{y}.png
-//   VITE_MAP_TILES_FILTER=off   — якщо тайли вже монохромні й фільтр не потрібен
+// За замовчуванням — векторна карта в кольорах бренду (lib/mapStyle.js) з
+// OpenFreeMap: безкоштовно й без ключа. Якщо WebGL немає або сервер не
+// відповідає, показуємо звичайні тайли OpenStreetMap. Змінні у .env:
+//   VITE_VECTOR_TILES=https://...   — свій сервер у форматі OpenFreeMap; off — без векторної
+//   VITE_MAP_TILES=https://.../{z}/{x}/{y}.png — свої растрові тайли (вимикають векторну)
+//   VITE_MAP_TILES_FILTER=off       — якщо растрові тайли вже монохромні
+
+const env = import.meta.env || {};
 
 // без піддоменів {s} — так рекомендує OSM
-export const TILE_URL = import.meta.env?.VITE_MAP_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const TILE_URL = env.VITE_MAP_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const TILE_MAX_ZOOM = 19;
-
 export const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
-if (typeof document !== 'undefined' && import.meta.env?.VITE_MAP_TILES_FILTER === 'off') {
+export const VECTOR_HOST = env.VITE_MAP_TILES || env.VITE_VECTOR_TILES === 'off'
+  ? null
+  : (env.VITE_VECTOR_TILES || 'https://tiles.openfreemap.org').replace(/\/$/, '');
+export const VECTOR_ATTRIBUTION =
+  `<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> ${TILE_ATTRIBUTION}`;
+
+if (typeof document !== 'undefined' && env.VITE_MAP_TILES_FILTER === 'off') {
   document.documentElement.dataset.tilesFilter = 'off';
-}
-
-// Бренд-колір для ліній і кіл, які Leaflet малює сам (стилі CSS туди не доходять)
-export const ACCENT = '#c6f135';
-
-// Точка, яку тягне користувач, — чорне коло в лаймовому кільці замість синьої
-// шпильки Leaflet. Опційний виклик: у тестах leaflet замоканий без divIcon.
-export function pickerIcon() {
-  return L.divIcon?.({
-    className: 'map-picker',
-    html: '<span></span>',
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
-  });
-}
-
-// Нумерований чекпоінт маршруту кросу
-export function checkpointPickerIcon(index, color) {
-  return L.divIcon?.({
-    className: 'map-picker map-picker--numbered',
-    html: `<span style="--pin:${color}">${index + 1}</span>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 15],
-  });
 }

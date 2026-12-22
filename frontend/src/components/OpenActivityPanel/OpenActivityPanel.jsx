@@ -1,35 +1,21 @@
 import { useState } from 'react';
-import { joinActivity } from '../../api/activities';
+import useJoinActivity from '../../hooks/useJoinActivity';
 import WeatherChip from '../WeatherChip/WeatherChip';
 import { formatDurationLong, formatMeters } from '../../utils/activity';
-import { parseApiError } from '../../utils/apiErrors';
+import { CATEGORY_LABEL } from '../../lib/activityGlyphs';
 import { formatStart, walkingMinutes } from '../../lib/time';
 import { t } from '../../i18n';
 import styles from '../BottomSheet/BottomSheet.module.css';
 
-const CATEGORY = { gathering: 'Збір', cross: 'Крос', quest: 'Квест' };
 
 /** Відкрита активність, обрана на карті: що, де, коли, скільки місць — і приєднатися. */
 export default function OpenActivityPanel({ activity, canJoin, onJoined, onRequested }) {
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const { join, pendingId } = useJoinActivity({ onJoined, onRequested, onError: setError });
+  const pending = pendingId !== null;
   const status = activity.my_status;
   const upcoming = activity.live_status === 'pending' && activity.scheduled_at;
   const full = activity.spots_left <= 0;
-
-  const join = async () => {
-    setPending(true);
-    setError('');
-    try {
-      const res = await joinActivity(activity.id);
-      if (res.status === 202) onRequested(activity);
-      else onJoined(res.data);
-    } catch (err) {
-      setError(parseApiError(err, { fallback: t('Не вдалося приєднатися.') }).generalError);
-    } finally {
-      setPending(false);
-    }
-  };
 
   let action;
   if (status === 'creator') action = <p className={styles.panelNote}>{t('Це твоя активність.')}</p>;
@@ -39,7 +25,7 @@ export default function OpenActivityPanel({ activity, canJoin, onJoined, onReque
   else if (!canJoin) action = <p className={styles.panelNote}>{t('Спочатку заверши поточну активність')}</p>;
   else {
     action = (
-      <button type="button" className={styles.joinBtn} onClick={join} disabled={pending}>
+      <button type="button" className={styles.joinBtn} onClick={() => { setError(''); join(activity); }} disabled={pending}>
         {pending ? t('Зачекай…') : activity.requires_approval ? t('Надіслати заявку') : t('Приєднатися')}
       </button>
     );
@@ -52,7 +38,7 @@ export default function OpenActivityPanel({ activity, canJoin, onJoined, onReque
       <div className={styles.factList}>
         <div className={styles.zoneInfoRow}>
           <span className={styles.zoneInfoLabel}>{t('Що')}</span>
-          <span className={styles.zoneInfoValue}>{t(CATEGORY[activity.category] || 'Активність')}</span>
+          <span className={styles.zoneInfoValue}>{t(CATEGORY_LABEL[activity.category] || 'Активність')}</span>
         </div>
         <div className={styles.zoneInfoRow}>
           <span className={styles.zoneInfoLabel}>{t('Коли')}</span>

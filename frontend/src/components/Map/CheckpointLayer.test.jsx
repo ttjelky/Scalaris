@@ -58,14 +58,15 @@ describe('CheckpointLayer', () => {
     expect(container.querySelectorAll('.leaflet-marker-icon').length).toBe(3)
   })
 
-  it('shows a permanent tooltip label for non-current checkpoints', () => {
+  it('shows the order number on every marker', () => {
     const { container } = renderInMap({
       checkpoints,
       currentCheckpointId: 1,
       passedCheckpointIds: [],
       userPosition: null,
     })
-    expect(container.querySelectorAll('.map-checkpoint-label').length).toBe(2)
+    const numbers = [...container.querySelectorAll('.leaflet-marker-icon')].map((el) => el.textContent.trim())
+    expect(numbers).toEqual(['1', '2', '3'])
   })
 
   it('requests a route when there is a current checkpoint and a user position', async () => {

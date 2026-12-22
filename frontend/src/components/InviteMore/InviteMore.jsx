@@ -1,31 +1,31 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import api from '../../api/axios';
-import { getFriends } from '../../api/friends';
 import { parseApiError } from '../../utils/apiErrors';
 import { t } from '../../i18n';
 import useDialog from '../../hooks/useDialog';
+import useFriends from '../../hooks/useFriends';
+import Avatar from '../Avatar/Avatar';
 import styles from './InviteMore.module.css';
 
-const MAX_PARTICIPANTS = 8;
+// хто займає місце: заявки й ті, хто відмовився чи вийшов, — ні
+const TAKES_SPOT = ['pending', 'accepted', 'arrived'];
 
 /** Дозапросити людей у вже створену активність: друзі + хто поруч. */
 export default function InviteMore({ activity, nearbyUsers = [], onClose, onInvited }) {
-  const [friends, setFriends] = useState([]);
+  const friends = useFriends();
   const [selected, setSelected] = useState(() => new Set());
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const dialogRef = useDialog(onClose);
 
-  useEffect(() => {
-    getFriends().then(({ data }) => setFriends(Array.isArray(data) ? data : data.results || [])).catch(() => {});
-  }, []);
-
   const taken = useMemo(
     () => new Set([activity.creator?.id, ...(activity.participants || []).map((p) => p.id)]),
     [activity]
   );
-  const slots = MAX_PARTICIPANTS - (activity.participants || []).filter((p) => !p.is_creator).length;
+  const max = activity.max_participants || 8;
+  const occupied = (activity.participants || []).filter((p) => !p.is_creator && TAKES_SPOT.includes(p.status)).length;
+  const slots = Math.max(0, max - occupied);
 
   // друзі першими, далі незнайомці поруч; без тих, хто вже запрошений
   const candidates = useMemo(() => {
@@ -69,7 +69,7 @@ export default function InviteMore({ activity, nearbyUsers = [], onClose, onInvi
         <p className={styles.text}>
           {slots > 0
             ? t('Можна додати ще {n}. Запрошувати можна друзів або людей поруч.', { n: slots })
-            : t('Усі місця зайняті — максимум 8 учасників.')}
+            : t('Усі місця зайняті — максимум {n}.', { n: max })}
         </p>
 
         <div className={styles.list}>
@@ -85,7 +85,7 @@ export default function InviteMore({ activity, nearbyUsers = [], onClose, onInvi
                 aria-pressed={selected.has(u.id)}
               >
                 <span className={styles.avatar}>
-                  {u.avatar ? <img src={u.avatar} alt="" /> : u.username?.slice(0, 1).toUpperCase()}
+                  <Avatar person={u} />
                 </span>
                 <span className={styles.name}>
                   {u.username}

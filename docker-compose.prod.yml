@@ -1,0 +1,116 @@
+# Продакшн: увесь застосунок на одному сервері. Назовні відкриті лише 80 і 443.
+#
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#
+# Покроково — docs/DEPLOY.md
+name: scalaris
+
+x-backend: &backend
+  build: ./backend
+  image: scalaris-backend
+  env_file:
+    - .env.production
+  environment: &backend-env
+    DEBUG: "False"
+    ALLOWED_HOSTS: ${DOMAIN:?вкажи DOMAIN у .env.production}
+    FRONTEND_URL: https://${DOMAIN}
+    DISCORD_REDIRECT_URI: https://${DOMAIN}/oauth/discord/callback
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    CHANNEL_LAYER: redis
+    # перед Django рівно один проксі — Caddy
+    NUM_PROXIES: "1"
+    SERVE_MEDIA: "False"
+  volumes:
+    - media_data:/app/media
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+        VITE_VECTOR_TILES: ${VITE_VECTOR_TILES:-}
+        VITE_MAP_TILES: ${VITE_MAP_TILES:-}
+        VITE_MAP_TILES_FILTER: ${VITE_MAP_TILES_FILTER:-}
+        VITE_OSRM_URL: ${VITE_OSRM_URL:-}
+    image: scalaris-web
+    environment:
+      DOMAIN: ${DOMAIN}
+      CSP_VECTOR_TILES: ${CSP_VECTOR_TILES:-https://tiles.openfreemap.org}
+      CSP_TILES: ${CSP_TILES:-https://tile.openstreetmap.org}
+      CSP_OSRM: ${VITE_OSRM_URL:-https://router.project-osrm.org}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - media_data:/srv/media:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  backend:
+    <<: *backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # заплановані старти, нагадування, завершення кросів і квестів
+  scheduler:
+    <<: *backend
+    command: ["python", "manage.py", "run_scheduler"]
+    environment:
+      <<: *backend-env
+      RUN_MIGRATIONS: "false"
+    healthcheck:
+      disable: true
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${DB_NAME:-scalaris_db}
+      POSTGRES_USER: ${DB_USER:-scalaris_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?вкажи DB_PASSWORD у .env.production}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-scalaris_user} -d ${DB_NAME:-scalaris_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    # лише черги сокетів і лічильники — на диск не пишемо
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  postgres_data:
+  media_data:
+  caddy_data:
+  caddy_config:

@@ -1,5 +1,6 @@
 import L from 'leaflet';
-
+import { glyphSvg } from '../../lib/activityGlyphs';
+import { personTone } from '../../lib/personTone';
 import styles from './icons.module.css';
 
 function escapeHtml(value) {
@@ -8,88 +9,91 @@ function escapeHtml(value) {
   ));
 }
 
-// Small CSS dot marker instead of the default leaflet pin (which needs
-// bundler-specific asset handling and was rendering broken under Vite).
-export const ownIcon = L.divIcon({
-  className: `leaflet-dot-icon ${styles.ownMarker}`,
-  iconSize: [16, 16],
-  iconAnchor: [8, 8],
-});
+function centered(size, className, html) {
+  return L.divIcon({ className, html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+}
 
-const PERSON_AVATAR_SIZE = 26;
-const ACCEPTED_AVATAR_SIZE = 30;
+/** Я: лайм у чорному кільці й ореол, що дихає */
+export const ownIcon = centered(26, 'leaflet-dot-icon', `<div class="${styles.ownMarker}"></div>`);
+
+const PERSON_AVATAR_SIZE = 36;
+const ACCEPTED_AVATAR_SIZE = 40;
 
 export function makePersonIcon(person, isAccepted) {
-  const size = isAccepted ? ACCEPTED_AVATAR_SIZE : PERSON_AVATAR_SIZE;
   // друг зараз на активності — кільце тону цієї активності
   const motion = person.in_activity ? ` ${styles.personInMotion}` : '';
   const ringClass = (isAccepted ? styles.personAvatarAccepted : '') + motion;
   const initial = escapeHtml((person.username || '?').slice(0, 1).toUpperCase());
-  const fallback = `<span class="${styles.personAvatarFallback}">${initial}</span>`;
-  const avatarUrl = person.avatar ? escapeHtml(person.avatar) : null;
+  const photo = person.avatar
+    ? `<img src="${escapeHtml(person.avatar)}" class="${styles.personAvatarImg}" alt="" />`
+    : '';
+  const tone = person.in_activity ? `--tone: var(--tone-${escapeHtml(person.in_activity.category)});` : '';
+  const online = person.is_online ? `<i class="${styles.personOnline}"></i>` : '';
 
-  const html = avatarUrl
-    ? `<div class="${styles.personAvatarWrap} ${ringClass}">
-         <img src="${avatarUrl}" class="${styles.personAvatarImg}" alt=""
-              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-         <span class="${styles.personAvatarFallback}" style="display:none">${initial}</span>
-       </div>`
-    : `<div class="${styles.personAvatarWrap} ${ringClass}">${fallback}</div>`;
-  const toned = person.in_activity
-    ? `<div style="--tone: var(--tone-${escapeHtml(person.in_activity.category)})" class="${styles.toneWrap}">${html}</div>`
-    : null;
-
-  return L.divIcon({
-    className: 'leaflet-avatar-icon',
-    html: toned || html,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-  });
+  return centered(
+    isAccepted ? ACCEPTED_AVATAR_SIZE : PERSON_AVATAR_SIZE,
+    'leaflet-avatar-icon',
+    `<div class="${styles.personPin}" style="${tone}--person: ${personTone(person.id)}">
+       <div class="${styles.personAvatarWrap} ${ringClass}"><span class="${styles.personAvatarFallback}">${initial}</span>${photo}</div>${online}
+     </div>`,
+  );
 }
 
-const CLUSTER_SIZE = 34;
+const CLUSTER_SIZE = 40;
 
 export function makeClusterIcon(count, hasAccepted) {
   const ringClass = hasAccepted ? styles.clusterAccepted : '';
+  return centered(CLUSTER_SIZE, 'leaflet-cluster-icon', `<div class="${styles.clusterMarker} ${ringClass}">${count}</div>`);
+}
+
+// Маркер активності: у кожного типу своя форма, тон і малюнок, тож їх
+// видно здалеку й без кольору. Гострий кінець стоїть точно на місці.
+const PIN_W = 46;
+const PIN_H = 54;
+const PIN_SHAPES = {
+  // крапля
+  gathering: 'M23 52C17 45 4 35 4 21.5a19 19 0 0 1 38 0C42 35 29 45 23 52z',
+  // вимпел
+  cross: 'M11 3h24a8 8 0 0 1 8 8v21a8 8 0 0 1-8 8h-6l-6 12-6-12h-6a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8z',
+  // шестикутник
+  zone: 'M23 2.5 41 12v20.5L29 40l-6 12-6-12-12-7.5V12z',
+  // іскра
+  quest: 'M23 2l5.6 4.8 7.3-.6 1.6 7.1 6 4.2-3 6.7 1.8 7.1-6.7 2.7L29 40l-6 12-6-12-6.6-6-6.7-2.7 1.8-7.1-3-6.7 6-4.2 1.6-7.1 7.3.6z',
+};
+
+export function makeActivityPin(category, { badge = '', mine = false, live = false, big = false } = {}) {
+  const shape = PIN_SHAPES[category] || PIN_SHAPES.gathering;
+  const classes = [styles.pin, mine && styles.pinMine, live && styles.pinLive, big && styles.pinBig].filter(Boolean).join(' ');
   return L.divIcon({
-    className: 'leaflet-cluster-icon',
-    html: `<div class="${styles.clusterMarker} ${ringClass}">${count}</div>`,
-    iconSize: [CLUSTER_SIZE, CLUSTER_SIZE],
-    iconAnchor: [CLUSTER_SIZE / 2, CLUSTER_SIZE / 2],
+    className: 'leaflet-dot-icon',
+    html: `<div class="${classes}" style="--tone: var(--pin-${escapeHtml(category)})">
+             <svg class="${styles.pinShape}" viewBox="0 0 46 54" aria-hidden="true"><path d="${shape}"/></svg>
+             <span class="${styles.pinGlyph}">${glyphSvg(category, 20)}</span>
+             ${badge ? `<span class="${styles.pinBadge}">${escapeHtml(badge)}</span>` : ''}
+           </div>`,
+    iconSize: [PIN_W, PIN_H],
+    iconAnchor: [PIN_W / 2, PIN_H - 2],
   });
 }
 
-export const gatheringIcon = L.divIcon({
-  className: `leaflet-dot-icon ${styles.gatheringMarker}`,
-  iconSize: [22, 22],
-  iconAnchor: [11, 11],
-});
+/** Точка мого поточного збору */
+export const gatheringIcon = makeActivityPin('gathering', { mine: true, live: true, big: true });
 
-const CHECKPOINT_SIZE = 30;
+const CHECKPOINT_SIZE = 34;
 
 export function makeCheckpointIcon(order, isCurrent, isPassed) {
   let className = styles.checkpointMarker;
   if (isCurrent) className += ` ${styles.checkpointMarkerCurrent}`;
   else if (isPassed) className += ` ${styles.checkpointMarkerPassed}`;
-  return L.divIcon({
-    className: 'leaflet-checkpoint-icon',
-    html: `<div class="${className}">${order}</div>`,
-    iconSize: [CHECKPOINT_SIZE, CHECKPOINT_SIZE],
-    iconAnchor: [CHECKPOINT_SIZE / 2, CHECKPOINT_SIZE / 2],
-  });
+  return centered(CHECKPOINT_SIZE, 'leaflet-checkpoint-icon', `<div class="${className}">${order}</div>`);
 }
 
-// Відкрита активність: пастельна пігулка тону категорії з вільними місцями «3/8»
+/** Відкрита активність: маркер типу і скільки людей уже йде, «3/8» */
 export function makeOpenActivityIcon(activity) {
   const taken = activity.max_participants - activity.spots_left;
-  const label = `${taken}/${activity.max_participants}`;
-  const mine = activity.my_status && activity.my_status !== 'declined' ? ` ${styles.openMine}` : '';
-  return L.divIcon({
-    className: 'leaflet-dot-icon',
-    html: `<div class="${styles.openMarker}${mine}" style="--tone: var(--tone-${escapeHtml(activity.category)})">
-             <span class="${styles.openDot}"></span>${escapeHtml(label)}
-           </div>`,
-    iconSize: [58, 30],
-    iconAnchor: [29, 15],
+  return makeActivityPin(activity.category, {
+    badge: `${taken}/${activity.max_participants}`,
+    mine: Boolean(activity.my_status) && activity.my_status !== 'declined',
+    live: activity.live_status === 'active',
   });
 }

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Marker, Popup, Tooltip, useMap } from 'react-leaflet';
 
+import Avatar from '../Avatar/Avatar';
 import { makeClusterIcon, makePersonIcon } from './icons';
+import SmoothMarker from './SmoothMarker';
 import styles from './ClusterLayer.module.css';
 
-const CLUSTER_PIXEL_RADIUS = 28;
+const CLUSTER_PIXEL_RADIUS = 34;
 
 function clusterPeople(map, people, radiusPx) {
   const points = people.map((person) => ({
@@ -36,23 +38,24 @@ function clusterPeople(map, people, radiusPx) {
   return groups;
 }
 
-function ClusterPopupAvatar({ person }) {
-  const [broken, setBroken] = useState(false);
-  const initial = (person.username || '?').slice(0, 1).toUpperCase();
-
-  if (!person.avatar || broken) {
-    return (
-      <span className={styles.clusterPopupAvatarFallback}>{initial}</span>
-    );
-  }
+function PersonMarker({ person, isAccepted, showLabel, onSelect }) {
+  // нова іконка — лише коли змінився вигляд, а не на кожне оновлення позиції
+  const look = [person.username, person.avatar, person.is_online, person.in_activity?.category, isAccepted].join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const icon = useMemo(() => makePersonIcon(person, isAccepted), [look, person.id]);
 
   return (
-    <img
-      src={person.avatar}
-      alt=""
-      className={styles.clusterPopupAvatarImg}
-      onError={() => setBroken(true)}
-    />
+    <SmoothMarker
+      position={[person.latitude, person.longitude]}
+      icon={icon}
+      eventHandlers={{ click: () => onSelect(person) }}
+    >
+      {showLabel && (
+        <Tooltip permanent direction="top" offset={[0, -18]} className="map-user-label">
+          {person.username}
+        </Tooltip>
+      )}
+    </SmoothMarker>
   );
 }
 
@@ -74,20 +77,14 @@ export default function ClusterLayer({ people, acceptedIds, showLabels, onSelect
   return groups.map((group) => {
     if (group.length === 1) {
       const { person } = group[0];
-      const isAccepted = acceptedIds.includes(person.id);
       return (
-        <Marker
+        <PersonMarker
           key={person.id}
-          position={[person.latitude, person.longitude]}
-          icon={makePersonIcon(person, isAccepted)}
-          eventHandlers={{ click: () => onSelectPerson(person) }}
-        >
-          {showLabels && (
-            <Tooltip permanent direction="top" offset={[0, -12]} className="map-user-label">
-              {person.username}
-            </Tooltip>
-          )}
-        </Marker>
+          person={person}
+          isAccepted={acceptedIds.includes(person.id)}
+          showLabel={showLabels}
+          onSelect={onSelectPerson}
+        />
       );
     }
 
@@ -119,7 +116,7 @@ export default function ClusterLayer({ people, acceptedIds, showLabels, onSelect
                     acceptedIds.includes(person.id) ? styles.personAvatarAccepted : ''
                   }`}
                 >
-                  <ClusterPopupAvatar person={person} />
+                  <Avatar person={person} img={styles.clusterPopupAvatarImg} fallback={styles.clusterPopupAvatarFallback} />
                 </span>
                 <span className={styles.clusterPopupName}>{person.username}</span>
               </button>

@@ -2,16 +2,20 @@ import hashlib
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from rest_framework import permissions, status
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import Token
 
+from ..background import run_in_background
 from ..models import User
 from ..serializers import PasswordResetConfirmSerializer, PasswordResetSerializer
+from ..sessions import revoke_all_sessions
+from ..throttles import PasswordResetConfirmRateThrottle, PasswordResetRateThrottle
 
 
 class PasswordResetToken(Token):
@@ -32,10 +36,6 @@ def _password_fingerprint(user):
     return hashlib.sha256(user.password.encode()).hexdigest()[:16]
 
 
-class PasswordResetRateThrottle(AnonRateThrottle):
-    scope = 'password_reset'
-
-
 class PasswordResetView(APIView):
     """Initiate password reset: send a reset token (in dev, returned in response).
 
@@ -44,6 +44,7 @@ class PasswordResetView(APIView):
     accounts (previously the serializer raised 400 for unknown emails,
     which leaked exactly that)."""
     permission_classes = [permissions.AllowAny]
+    authentication_classes = []
     throttle_classes = [PasswordResetRateThrottle]
 
     def post(self, request):
@@ -55,7 +56,7 @@ class PasswordResetView(APIView):
             'detail': 'Якщо акаунт з такою поштою існує, на неї надіслано лист для відновлення паролю.'
         }
 
-        user = User.objects.filter(email__iexact=email).first()
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
         if user is not None:
             reset_token = PasswordResetToken.for_user(user)
             reset_token['email'] = str(user.email)
@@ -63,7 +64,9 @@ class PasswordResetView(APIView):
 
             reset_link = f'{settings.FRONTEND_URL}/password-reset?token={reset_token}'
 
-            send_mail(
+            # у фоні: ані помилка SMTP, ані час відправки не видають, що акаунт існує
+            run_in_background(
+                send_mail,
                 subject='Відновлення паролю',
                 message=(
                     'Ви (або хтось інший) запросили відновлення паролю.\n\n'
@@ -86,6 +89,8 @@ class PasswordResetView(APIView):
 class PasswordResetConfirmView(APIView):
     """Confirm password reset with token and new password."""
     permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [PasswordResetConfirmRateThrottle]
 
     def post(self, request):
         serializer = PasswordResetConfirmSerializer(data=request.data)
@@ -97,14 +102,14 @@ class PasswordResetConfirmView(APIView):
         try:
             reset_token = PasswordResetToken(token_str)
             user_id = reset_token['user_id']
-        except TokenError as e:
+        except (TokenError, KeyError):
             return Response(
-                {'detail': f'Invalid or expired reset token: {str(e)}'},
+                {'detail': 'Invalid or expired reset token.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
-            user = User.objects.get(pk=user_id)
+            user = User.objects.get(pk=user_id, is_active=True)
         except User.DoesNotExist:
             return Response(
                 {'detail': 'User not found.'},
@@ -117,8 +122,14 @@ class PasswordResetConfirmView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        try:
+            validate_password(new_password, user)
+        except DjangoValidationError as exc:
+            return Response({'password': exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+
         user.set_password(new_password)
-        user.save()
+        user.save(update_fields=['password'])
+        revoke_all_sessions(user)
 
         return Response(
             {'detail': 'Password has been reset successfully. You can now log in with your new password.'},

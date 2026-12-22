@@ -1,6 +1,6 @@
 /* ── Острівці над картою ────────────────────────────────────────────────
    Не суцільна шапка, а окремі скляні пігулки й кола, що висять над картою
-   з відступом від краю: профіль, кнопки карти, ряд активностей.
+   з відступом від краю: профіль і кнопки карти.
    На ПК — рядок угорі; на телефоні кнопки карти стають колонкою праворуч. */
 
 .topbar {
@@ -9,10 +9,9 @@
   left: 0;
   right: 0;
   z-index: var(--z-sticky);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  row-gap: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: var(--edge-top) var(--edge) 0;
   /* сама смуга прозора для дотиків — карту під нею можна тягати */
   pointer-events: none;
@@ -22,20 +21,9 @@
   pointer-events: auto;
 }
 
-.topbarLeft {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-
 /* ---------- Спільне скло для всіх острівців ---------- */
 .greetingBlock,
-.recenterButton,
-.visibilityButton,
-.friendsFilterButton,
-.activityPill {
+.mapButton {
   background: var(--glass-bg);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -88,9 +76,8 @@
 }
 
 /* ---------- Круглі кнопки карти ---------- */
-.recenterButton,
-.visibilityButton,
-.friendsFilterButton {
+.mapButton {
+  position: relative;
   display: grid;
   place-items: center;
   width: 44px;
@@ -105,83 +92,20 @@
 }
 
 /* увімкнений фільтр — чорне коло, як обраний перемикач */
-.friendsFilterButtonActive,
-.visibilityButton[aria-pressed='false'] {
+.mapButtonActive {
   background: var(--btn-bg);
   border-color: transparent;
   color: var(--btn-text);
 }
 
-.recenterButton:disabled,
-.visibilityButton:disabled {
+.mapButton:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
 @media (hover: hover) {
   .greetingBlock:hover,
-  .recenterButton:hover:not(:disabled),
-  .visibilityButton[aria-pressed='true']:hover:not(:disabled),
-  .friendsFilterButton:not(.friendsFilterButtonActive):hover {
-    background: var(--card);
-  }
-}
-
-/* ---------- Ряд активностей ---------- */
-.activityPills {
-  display: flex;
-  gap: 8px;
-  flex-wrap: nowrap;
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  /* тінь пігулок не обрізається краєм прокрутки */
-  padding: 2px 2px 14px;
-  margin: -2px -2px -14px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.activityPills::-webkit-scrollbar {
-  display: none;
-}
-
-.activityPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  height: 42px;
-  padding: 0 16px 0 6px;
-  border-radius: var(--r-pill);
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s var(--ease-standard), color 0.2s var(--ease-standard), var(--press);
-}
-
-/* значок у пастельній плитці: тон задає сама активність (--tone) */
-.activityPill svg {
-  box-sizing: content-box;
-  padding: 7px;
-  border-radius: 50%;
-  background: var(--tone, var(--control));
-  color: var(--on-pastel);
-}
-
-.activityPillActive {
-  background: var(--btn-bg);
-  border-color: transparent;
-  color: var(--btn-text);
-}
-
-.activityPill:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-@media (hover: hover) {
-  .activityPill:not(.activityPillActive):hover:not(:disabled) {
+  .mapButton:not(.mapButtonActive):hover:not(:disabled) {
     background: var(--card);
   }
 }
@@ -204,23 +128,12 @@
   }
 
   /* кнопки карти переїжджають у праву колонку */
-  .topbarLeft > *:not(.greetingBlock) {
+  .topbar > *:not(.greetingBlock) {
     display: none;
-  }
-
-  /* ряд активностей не заходить під праву колонку й м'яко гасне на краях */
-  .activityPills {
-    max-width: calc(100vw - 2 * var(--edge) - 56px);
-    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 16px), transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 16px), transparent 100%);
   }
 }
 
 /* кількість змінених фільтрів на кнопці */
-.recenterButton {
-  position: relative;
-}
-
 .filterCount {
   position: absolute;
   top: -3px;

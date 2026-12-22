@@ -1,0 +1,7 @@
+* text=auto
+# скрипти й конфіги контейнерів мають лишатися з LF навіть на Windows
+*.sh text eol=lf
+Dockerfile text eol=lf
+Caddyfile text eol=lf
+*.png binary
+*.jpg binary

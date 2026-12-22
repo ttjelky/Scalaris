@@ -1,15 +1,17 @@
 import { useId } from 'react';
+import { createPortal } from 'react-dom';
 import useDialog from '../../hooks/useDialog';
 import { t } from '../../i18n';
 import styles from './ConfirmDialog.module.css';
 
+// Малюється поверх усього (портал у body), тож його можна викликати з будь-якого компонента.
 // tone: 'danger' (за замовчуванням) — небезпечна дія; 'primary' — звичайна (скарга)
 export default function ConfirmDialog({ title, text, confirmLabel, loadingLabel, loading, onConfirm, onCancel, children, tone = 'danger' }) {
   const titleId = useId();
   const textId = useId();
   const ref = useDialog(loading ? undefined : onCancel);
 
-  return (
+  return createPortal(
     <div className={styles.modalOverlay} onClick={() => !loading && onCancel()}>
       <div
         ref={ref}
@@ -33,6 +35,7 @@ export default function ConfirmDialog({ title, text, confirmLabel, loadingLabel,
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -12,13 +12,21 @@
 за 15 хв, згасання запрошень без відповіді, завершення кросів/квестів за часом.
 Викликається ліниво з API і командою `python manage.py expire_activities` (cron).
 """
+import logging
 from datetime import timedelta
 from math import asin, cos, radians, sin, sqrt
 
+from django.contrib.gis.geos import Point
+from django.contrib.gis.measure import D
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from apps.users.models import User
+from apps.users.notify import notify, refresh_count
 from .models import Activity, Checkpoint, Invitation, ParticipantCheckpoint, ZonePresence
+
+logger = logging.getLogger(__name__)
 
 EARTH_RADIUS_M = 6_371_000
 
@@ -30,9 +38,18 @@ MAX_STEP_GAP = timedelta(minutes=3)
 # дрібніші кроки — шум GPS на місці
 MIN_STEP_M = 3
 
+# Пройдений шлях для екрана фінішу: крок запису й стеля (≈15 км)
+TRACK_STEP_M = 10
+TRACK_MAX_POINTS = 1500
+
 STALE_PENDING_AFTER = timedelta(hours=2)
 INVITATION_TTL = timedelta(hours=2)
 REMINDER_BEFORE = timedelta(minutes=15)
+# Активність без ліміту часу, яку забули завершити, закриваємо самі: інакше
+# вона назавжди лишиться «поточною» і не дасть створити нову
+MAX_LIVE = timedelta(hours=24)
+# Позиція, старша за це, не доводить, що людина зараз біля чекпоінта
+MANUAL_PASS_FRESHNESS_MIN = 5
 
 # Античит: швидше за ~25 км/год пішки й бігом не рухаються — це транспорт.
 # Швидкість оцінюємо лише між пінгами, рознесеними хоча б на SPEED_MIN_GAP:
@@ -61,8 +78,16 @@ def expire_activities(queryset=None, now=None):
         duration_seconds__isnull=False,
     )
     for activity in timed:
-        if activity.is_time_over(now):
-            activity.complete()
+        if activity.is_time_over(now) and activity.complete():
+            changed += 1
+
+    forgotten = qs.filter(
+        Q(activated_at__lt=now - MAX_LIVE) | Q(activated_at__isnull=True, started_at__lt=now - MAX_LIVE),
+        live_status=Activity.LiveStatus.ACTIVE,
+        duration_seconds__isnull=True,
+    ).exclude(category=Activity.Category.ZONE)
+    for activity in forgotten:
+        if activity.complete():
             changed += 1
 
     changed += qs.filter(
@@ -82,10 +107,14 @@ def start_scheduled(queryset=None, now=None):
     qs = queryset if queryset is not None else Activity.objects.all()
     started = 0
     for activity in qs.filter(live_status=Activity.LiveStatus.PENDING, scheduled_at__lte=now):
-        Activity.objects.filter(pk=activity.pk).update(
+        # умова в UPDATE: cron і запит користувача можуть прийти сюди одночасно
+        won = Activity.objects.filter(pk=activity.pk, live_status=Activity.LiveStatus.PENDING).update(
             live_status=Activity.LiveStatus.ACTIVE, activated_at=now,
         )
-        _notify_people(activity, 'Почалося!', f'«{activity.title}» стартує зараз')
+        if not won:
+            continue
+        broadcast_state(activity.pk)
+        notify_people(activity, 'Почалося!', f'«{activity.title}» стартує зараз')
         started += 1
     return started
 
@@ -101,25 +130,33 @@ def send_reminders(now=None):
     )
     sent = 0
     for activity in due:
+        won = Activity.objects.filter(pk=activity.pk, reminder_sent=False).update(reminder_sent=True)
+        if not won:
+            continue
         minutes = max(1, int((activity.scheduled_at - now).total_seconds() // 60))
         place = f' · {activity.place_name}' if activity.place_name else ''
-        _notify_people(activity, f'За {minutes} хв: {activity.title}', f'Час збиратися{place}')
-        Activity.objects.filter(pk=activity.pk).update(reminder_sent=True)
+        notify_people(activity, f'За {minutes} хв: {activity.title}', f'Час збиратися{place}')
         sent += 1
     return sent
 
 
 def expire_invitations(now=None):
-    """Запрошення без відповіді довше 2 годин — «не відповів(ла)»."""
+    """Запрошення без відповіді довше 2 годин — «не відповів(ла)».
+    На заплановану активність можна відповісти аж до її старту (і ще 2 години)."""
     now = now or timezone.now()
-    stale = Invitation.objects.filter(status=Invitation.Status.PENDING, created_at__lt=now - INVITATION_TTL)
-    users = list(stale.values_list('to_user_id', flat=True).distinct())
-    changed = stale.update(status=Invitation.Status.EXPIRED, responded_at=now)
-    if users:
-        from apps.users.models import User
-        from apps.users.notify import refresh_count
-        for user in User.objects.filter(pk__in=users):
-            refresh_count(user)
+    deadline = now - INVITATION_TTL
+    stale = Invitation.objects.filter(
+        Q(activity__scheduled_at__isnull=True) | Q(activity__scheduled_at__lt=deadline),
+        status=Invitation.Status.PENDING, created_at__lt=deadline,
+    )
+    rows = list(stale.values_list('pk', 'to_user_id'))
+    if not rows:
+        return 0
+    changed = Invitation.objects.filter(
+        pk__in=[pk for pk, _ in rows], status=Invitation.Status.PENDING,
+    ).update(status=Invitation.Status.EXPIRED, responded_at=now)
+    for user in User.objects.filter(pk__in={user_id for _, user_id in rows}):
+        refresh_count(user)
     return changed
 
 
@@ -134,16 +171,50 @@ def tick(now=None):
     }
 
 
-def _notify_people(activity, title, body):
-    """Push автору й усім, хто прийняв запрошення."""
-    from apps.users.models import User
-    from apps.users.notify import notify
+def broadcast_state(activity_id):
+    """Відкриті вкладки учасників перечитають стан активності."""
+    from api.consumers import notify_activity_state
+    notify_activity_state(activity_id)
 
+
+def notify_people(activity, title, body, exclude_creator=False):
+    """Push автору й усім, хто прийняв запрошення."""
     ids = set(activity.invitations.filter(
         status__in=[Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED],
     ).values_list('to_user_id', flat=True)) | {activity.creator_id}
+    if exclude_creator:
+        ids.discard(activity.creator_id)
     for user in User.objects.filter(pk__in=ids):
         notify(user, title, body, url='/home')
+
+
+def cancel_activity(activity):
+    """Скасувати активність і повідомити тих, хто збирався прийти."""
+    if not activity.cancel():
+        return False
+    notify_people(activity, 'Скасовано', f'«{activity.title}» не відбудеться', exclude_creator=True)
+    # запрошення без відповіді зникають зі сповіщень — оновлюємо лічильники
+    waiting = activity.invitations.filter(status=Invitation.Status.PENDING).values('to_user_id')
+    for user in User.objects.filter(pk__in=waiting):
+        refresh_count(user)
+    return True
+
+
+def pass_checkpoint(invitation, checkpoint, now=None):
+    """Зарахувати чекпоінт (порядок і відстань перевіряє той, хто викликає).
+    Повертає (зараховано щойно, це був фініш)."""
+    now = now or timezone.now()
+    _, created = ParticipantCheckpoint.objects.get_or_create(invitation=invitation, checkpoint=checkpoint)
+    if not created:
+        return False, False
+    finished = next_checkpoint(invitation) is None and invitation.finished_at is None
+    if finished:
+        Invitation.objects.filter(pk=invitation.pk).update(finished_at=now)
+        invitation.finished_at = now
+    invitation._notify_participants()
+    if finished:
+        invitation.activity.maybe_complete()
+    return True, finished
 
 
 def _live_invitations(user):
@@ -196,27 +267,26 @@ def process_location(user, point, previous_point=None, previous_at=None, now=Non
                 Invitation.objects.filter(pk=invitation.pk).update(suspicious=True)
                 invitation.suspicious = True
                 events.append(('suspicious', activity.pk))
+            if invitation.finished_at is None:
+                record_track(invitation, point)
             checkpoint = next_checkpoint(invitation)
             if checkpoint and distance_m(point, checkpoint.point) <= checkpoint.radius_m:
-                _, created = ParticipantCheckpoint.objects.get_or_create(
-                    invitation=invitation, checkpoint=checkpoint,
-                )
+                created, finished = pass_checkpoint(invitation, checkpoint, now)
                 if created:
                     events.append(('checkpoint', checkpoint.pk))
-                    if next_checkpoint(invitation) is None and invitation.finished_at is None:
-                        Invitation.objects.filter(pk=invitation.pk).update(finished_at=now)
-                        invitation.finished_at = now
-                        events.append(('finished', activity.pk))
-                    invitation._notify_participants()
+                if finished:
+                    events.append(('finished', activity.pk))
 
         elif activity.category == Activity.Category.QUEST:
             if too_fast:
                 # у транспорті кілометри не рахуємо і позначаємо учасника
                 if not invitation.suspicious:
                     Invitation.objects.filter(pk=invitation.pk).update(suspicious=True)
+                    invitation.suspicious = True
                     invitation._notify_participants()
                 events.append(('suspicious', activity.pk))
                 continue
+            record_track(invitation, point)
             step = _counted_step(point, previous_point, previous_at, now, since=activity.activated_at)
             if step:
                 with transaction.atomic():
@@ -228,6 +298,20 @@ def process_location(user, point, previous_point=None, previous_at=None, now=Non
                 invitation._notify_participants()
 
     return events
+
+
+def record_track(invitation, point):
+    """Дописати точку до пройденого шляху: не частіше, ніж кожні TRACK_STEP_M метрів."""
+    with transaction.atomic():
+        inv = Invitation.objects.select_for_update().only('pk', 'track').get(pk=invitation.pk)
+        if len(inv.track) >= TRACK_MAX_POINTS:
+            return
+        if inv.track:
+            lat, lng = inv.track[-1]
+            if distance_m(Point(lng, lat, srid=4326), point) < TRACK_STEP_M:
+                return
+        inv.track.append([round(point.y, 5), round(point.x, 5)])
+        inv.save(update_fields=['track'])
 
 
 def _counted_step(point, previous_point, previous_at, now, since=None):
@@ -246,8 +330,6 @@ def _counted_step(point, previous_point, previous_at, now, since=None):
 
 def _update_zone_presence(user, point):
     """Користувач усередині ігрової зони → відмічаємо присутність («зараз тут N»)."""
-    from django.contrib.gis.measure import D
-
     events = []
     zones = Activity.objects.filter(
         category=Activity.Category.ZONE,
@@ -259,11 +341,6 @@ def _update_zone_presence(user, point):
             ZonePresence.objects.update_or_create(zone=zone, user=user, defaults={})
             events.append(('zone', zone.pk))
     return events
-
-
-def zone_live_count(zone, now=None):
-    now = now or timezone.now()
-    return zone.presences.filter(last_seen_at__gte=now - ZonePresence.LIVE_WINDOW).count()
 
 
 def next_checkpoint(invitation):

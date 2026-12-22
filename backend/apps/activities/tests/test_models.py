@@ -56,17 +56,15 @@ class ActivityModelTests(TestCase):
         self.activity.activate_if_needed()
         self.assertEqual(self.activity.activated_at, first_activated_at)
 
-    def test_cancel_only_works_when_active(self):
-        # still pending -> cancel() should do nothing
-        self.activity.cancel()
-        self.activity.refresh_from_db()
-        self.assertEqual(self.activity.live_status, Activity.LiveStatus.PENDING)
-
-        self.activity.activate_if_needed()
-        self.activity.cancel()
+    def test_cancel_works_once_for_live_and_pending(self):
+        self.assertTrue(self.activity.cancel())
         self.activity.refresh_from_db()
         self.assertEqual(self.activity.live_status, Activity.LiveStatus.CANCELLED)
         self.assertIsNotNone(self.activity.completed_at)
+        # завершену активність уже не скасувати й не завершити вдруге
+        self.assertFalse(self.activity.cancel())
+        self.assertFalse(self.activity.complete())
+        self.assertEqual(self.activity.live_status, Activity.LiveStatus.CANCELLED)
 
     def test_maybe_complete_when_all_invited_arrived(self):
         invitation = Invitation.objects.create(

@@ -21,6 +21,16 @@ def _participated_finished(user):
     ).exclude(category=Activity.Category.ZONE).distinct()
 
 
+def history_of(user):
+    """Завершені й скасовані активності, де людина була автором або учасником.
+    Фільтр — підзапитом, щоб annotate(Count('invitations')) рахував усіх учасників."""
+    joined = Invitation.objects.filter(to_user=user, status__in=PARTICIPATED).values('activity_id')
+    return Activity.objects.filter(
+        Q(creator=user) | Q(pk__in=joined),
+        live_status__in=[Activity.LiveStatus.COMPLETED, Activity.LiveStatus.CANCELLED],
+    ).exclude(category=Activity.Category.ZONE)
+
+
 def week_start(now=None):
     """Понеділок 00:00 за Києвом — початок поточного тижня."""
     local = (now or timezone.now()).astimezone(KYIV)
@@ -50,43 +60,50 @@ def level_for(xp):
 
 
 BADGES = [
-    # (id, назва, опис, умова)
-    ('first_gathering', 'Перший збір', 'Дійти до точки збору', lambda s: s['gatherings_arrived'] >= 1),
-    ('first_cross', 'Перший крос', 'Пройти всі чекпоінти кросу', lambda s: s['crosses_finished'] >= 1),
-    ('quest_10km', '10 км', 'Набрати 10 км у квестах', lambda s: s['quest_km'] >= 10),
-    ('quest_win', 'Переможець', 'Виграти квест', lambda s: s['quest_wins'] >= 1),
-    ('early_bird', 'Ранній птах', 'Активність до 8:00', lambda s: s['early_starts'] >= 1),
-    ('host_5', 'Організатор', 'Провести 5 активностей', lambda s: s['hosted_finished'] >= 5),
-    ('streak_4', 'Місяць у русі', '4 тижні поспіль', lambda s: s['streak_weeks'] >= 4),
-    ('social_5', 'Своя компанія', '5 друзів', lambda s: s['friends'] >= 5),
-    ('kudos_10', 'Душа компанії', 'Отримати 10 подяк', lambda s: s['kudos_received'] >= 10),
+    # (id, назва, опис, показник зі статистики, скільки потрібно)
+    ('first_gathering', 'Перший збір', 'Дійти до точки збору', 'gatherings_arrived', 1),
+    ('first_cross', 'Перший крос', 'Пройти всі чекпоінти кросу', 'crosses_finished', 1),
+    ('quest_10km', '10 км', 'Набрати 10 км у квестах', 'quest_km', 10),
+    ('quest_win', 'Переможець', 'Виграти квест', 'quest_wins', 1),
+    ('early_bird', 'Ранній птах', 'Активність до 8:00', 'early_starts', 1),
+    ('host_5', 'Організатор', 'Провести 5 активностей', 'hosted_finished', 5),
+    ('streak_4', 'Місяць у русі', '4 тижні поспіль', 'streak_weeks', 4),
+    ('social_5', 'Своя компанія', '5 друзів', 'friends', 5),
+    ('kudos_10', 'Душа компанії', 'Отримати 10 подяк', 'kudos_received', 10),
 ]
 
 
 def user_stats(user):
-    done = [Activity.LiveStatus.COMPLETED, Activity.LiveStatus.CANCELLED]
     finished = Activity.LiveStatus.COMPLETED
 
     created = Activity.objects.filter(creator=user).exclude(category=Activity.Category.ZONE)
     joined = Invitation.objects.filter(
-        to_user=user, status__in=[Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED, Invitation.Status.LEFT],
+        to_user=user, status__in=PARTICIPATED,
     ).exclude(activity__creator=user)
 
     arrived = Invitation.objects.filter(to_user=user, status=Invitation.Status.ARRIVED).count()
 
-    quest_invs = Invitation.objects.filter(to_user=user, activity__category=Activity.Category.QUEST)
+    quest_invs = Invitation.objects.filter(
+        to_user=user, activity__category=Activity.Category.QUEST, status__in=PARTICIPATED,
+    )
     quest_km = (quest_invs.aggregate(total=Sum('distance_m'))['total'] or 0) / 1000
 
-    # перемога в квесті: найбільше метрів серед ≥2 учасників завершеного квесту
+    # перемога в квесті: найбільше метрів серед ≥2 учасників завершеного квесту.
+    # Хто відмовився, не суперник; хто їхав транспортом, не переможець.
     quest_wins = 0
     finished_quests = (
         # фільтр по учаснику — через підзапит: інакше JOIN обріже annotate
         # до одного запрошення самого користувача і n завжди буде 1
         Activity.objects.filter(
             category=Activity.Category.QUEST, live_status=finished,
-            pk__in=Invitation.objects.filter(to_user=user).values('activity_id'),
+            pk__in=quest_invs.filter(suspicious=False).values('activity_id'),
         )
-        .annotate(n=Count('invitations'), best=Max('invitations__distance_m'))
+        .annotate(
+            n=Count('invitations', filter=Q(invitations__status__in=PARTICIPATED)),
+            best=Max('invitations__distance_m', filter=Q(
+                invitations__status__in=PARTICIPATED, invitations__suspicious=False,
+            )),
+        )
         .filter(n__gte=2)
     )
     for quest in finished_quests:
@@ -109,17 +126,13 @@ def user_stats(user):
     stats = {
         'activities_created': created.count(),
         'activities_joined': joined.count(),
-        'activities_finished': Activity.objects.filter(
-            Q(creator=user) | Q(invitations__to_user=user), live_status=finished,
-        ).exclude(category=Activity.Category.ZONE).distinct().count(),
+        'activities_finished': finished_qs.count(),
         'gatherings_arrived': arrived,
         'crosses_finished': crosses_finished,
         'quest_km': round(quest_km, 2),
         'quest_wins': quest_wins,
         'friends': user.friends.count(),
-        'history_total': Activity.objects.filter(
-            Q(creator=user) | Q(invitations__to_user=user), live_status__in=done,
-        ).exclude(category=Activity.Category.ZONE).distinct().count(),
+        'history_total': history_of(user).count(),
         'hosted_finished': created.filter(live_status=finished).count(),
         'early_starts': early,
         'kudos_received': kudos_received,
@@ -142,8 +155,11 @@ def user_stats(user):
         'level_from': level_from,
         'level_to': level_to,
         'badges': [
-            {'id': bid, 'title': title, 'description': desc, 'earned': bool(cond(stats))}
-            for bid, title, desc, cond in BADGES
+            {
+                'id': bid, 'title': title, 'description': desc,
+                'progress': min(stats[key], target), 'target': target, 'earned': stats[key] >= target,
+            }
+            for bid, title, desc, key, target in BADGES
         ],
     })
     return stats

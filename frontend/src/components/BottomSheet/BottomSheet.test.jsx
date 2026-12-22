@@ -33,8 +33,10 @@ function renderSheet(overrides = {}) {
 
 describe('BottomSheet', () => {
   it('renders the default "nearby people" hero when nothing else is active', () => {
-    renderSheet({ nearbyCount: 5 })
-    expect(screen.getByText('Люди поруч')).toBeInTheDocument()
+    renderSheet({ nearbyCount: 5, peek: <button type="button">Почати</button> })
+    expect(screen.getByText('Поруч')).toBeInTheDocument()
+    // видно й у згорнутій шторці
+    expect(screen.getByRole('button', { name: 'Почати' })).toBeInTheDocument()
     expect(screen.getByText('5')).toBeInTheDocument()
   })
 
@@ -160,5 +162,12 @@ describe('BottomSheet', () => {
   it('renders the children passed into the sheet body', () => {
     renderSheet({ children: <div>custom body</div> })
     expect(screen.getByText('custom body')).toBeInTheDocument()
+  })
+
+  it('keeps hidden content out of keyboard reach while collapsed', () => {
+    const { rerender, props } = renderSheet()
+    expect(screen.getByText('body content').closest('[inert]')).not.toBeNull()
+    rerender(<BottomSheet {...props} sheetState="expanded" />)
+    expect(screen.getByText('body content').closest('[inert]')).toBeNull()
   })
 })

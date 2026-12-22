@@ -1,0 +1,60 @@
+# HTTPS-сертифікат Caddy отримує й оновлює сам. Для DOMAIN=localhost випустить власний.
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	# аватар — до 5 МБ, решта запитів значно менші
+	request_body {
+		max_size 8MB
+	}
+
+	header {
+		-Server
+		Strict-Transport-Security "max-age=2592000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+	}
+
+	# ---------- API, WebSocket, адмінка ----------
+	@backend path /api/* /admin /admin/* /static/*
+	handle @backend {
+		reverse_proxy {$BACKEND_ADDRESS:backend:8000}
+	}
+
+	# ---------- Аватари ----------
+	handle_path /media/* {
+		root * {$MEDIA_DIR:/srv/media}
+		header Cache-Control "public, max-age=604800, immutable"
+		header Content-Security-Policy "default-src 'none'"
+		file_server
+	}
+
+	# ---------- Застосунок ----------
+	handle {
+		root * {$WWW_DIR:/srv/www}
+
+		# файли збірки мають хеш у назві — кешуємо назавжди; решту перевіряємо щоразу
+		@hashed {
+			path /assets/*
+			file
+		}
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@fresh not path /assets/*
+		header @fresh Cache-Control "no-cache"
+
+		header {
+			# OpenStreetMap вимагає Referer, тож зовсім його прибирати не можна
+			Referrer-Policy strict-origin-when-cross-origin
+			Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=()"
+			Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$CSP_TILES:https://tile.openstreetmap.org}; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com {$CSP_VECTOR_TILES:https://tiles.openfreemap.org} {$CSP_OSRM:https://router.project-osrm.org}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		}
+
+		# немає такого файлу збірки — чесний 404, а не index.html
+		handle /assets/* {
+			file_server
+		}
+		handle {
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

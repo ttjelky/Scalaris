@@ -26,4 +26,7 @@ export default defineConfig([
       'react-hooks/set-state-in-effect': 'off',
     },
   },
+  // конфіги виконує Node, service worker — браузер без window
+  { files: ['*.config.js'], languageOptions: { globals: globals.node } },
+  { files: ['public/sw.js'], languageOptions: { globals: globals.serviceworker } },
 ])

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import api from '../../../api/axios';
+import { t } from '../../../i18n';
 
 /**
  * Owns the "selected game zone" side of the bottom sheet: which zone is
@@ -14,6 +15,7 @@ import api from '../../../api/axios';
  *   deletedZoneIds: Set<number>,
  *   user: object | null,
  *   setSheetState: Function,
+ *   onNotice: Function,
  * }} params
  */
 export default function useZonePanel({
@@ -24,6 +26,7 @@ export default function useZonePanel({
   deletedZoneIds,
   user,
   setSheetState,
+  onNotice,
 }) {
   const [selectedZone, setSelectedZone] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -52,7 +55,8 @@ export default function useZonePanel({
     try {
       await api.post(`/activities/${zone.id}/hide/`);
     } catch {
-      // ignore
+      setHiddenZoneIds((prev) => new Set([...prev].filter((id) => id !== zone.id)));
+      onNotice(t('Не вдалося. Спробуй ще раз.'));
     }
   };
 
@@ -66,6 +70,7 @@ export default function useZonePanel({
     } catch {
       // сервер не видалив — повертаємо зону на карту
       setActiveZones((prev) => (prev.some((z) => z.id === zone.id) ? prev : [...prev, zone]));
+      onNotice(t('Не вдалося видалити. Спробуй ще раз.'));
     } finally {
       setDeleting(false);
     }

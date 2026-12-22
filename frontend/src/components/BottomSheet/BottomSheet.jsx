@@ -1,11 +1,19 @@
-import { formatClock } from '../../utils/activity';
-import { locale, plural, t } from '../../i18n';
+import { useEffect, useRef } from 'react';
+import { t } from '../../i18n';
+import SheetHeader from './SheetHeader';
 import styles from './BottomSheet.module.css';
 
-// The draggable bottom sheet shell: scrim, collapse/expand hero header (4
-// variants depending on what's active), and a slot for whatever body content
+// верхній і нижній відступи згорнутої шторки (.sheetCollapsed)
+const COLLAPSED_PADDING = 28;
+
+// The draggable bottom sheet shell: scrim, collapse/expand hero header (its
+// variants live in SheetHeader.jsx), and a slot for whatever body content
 // Home decides to render below it (activity form / ongoing activity /
 // selected zone / nearby users list).
+//
+// `peek` — те, що видно й у згорнутій шторці (картки поруч, «Почати»). Висоту
+// згорнутої шторки міряємо і віддаємо в --sheet-peek: від неї відраховують
+// відступ тост, бейдж фільтра й підпис карти.
 //
 // NOTE: OngoingActivityPanel, ZonePanel and NearbyUsersList import their
 // classes (heroText, userList, ongoingWrap, leaveBtn, etc.) from this same
@@ -21,31 +29,42 @@ export default function BottomSheet({
   isDragging,
   isClosing,
   hasActiveActivity,
-  activeActivityLabel,
-  ongoingActivity,
-  ongoingElapsed,
-  ongoingDistanceLabel,
-  ongoingParticipantsCount,
-  selectedZone,
-  zoneParticipantsCount,
-  selectedOpen,
-  onOpenBack,
-  nearbyCount,
   filterLabel,
   onPointerDown,
   onPointerMove,
   onPointerUp,
   onPointerCancel,
   onHeaderClick,
-  onZoneBack,
   onScrimClick,
+  peek,
   children,
+  ...header
 }) {
+  const isCollapsed = !isClosing && sheetState === 'collapsed';
+
+  // згорнули прокручену шторку — шапка має знову бути вгорі
+  useEffect(() => {
+    if (isCollapsed && sheetRef?.current) sheetRef.current.scrollTop = 0;
+  }, [isCollapsed, sheetRef]);
+
+  const visibleRef = useRef(null);
+  useEffect(() => {
+    const node = visibleRef.current;
+    const host = sheetRef?.current?.parentElement;
+    if (!node || !host || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => {
+      host.style.setProperty('--sheet-peek', `${node.offsetHeight + COLLAPSED_PADDING}px`);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [sheetRef]);
+
   const sheetClassName = [
     styles.sheet,
-    !isClosing && sheetState === 'collapsed' && styles.sheetCollapsed,
+    isCollapsed && styles.sheetCollapsed,
     isDragging && styles.sheetDragging,
     isClosing && styles.sheetClosing,
+    hasActiveActivity && styles.sheetForm,
   ]
     .filter(Boolean)
     .join(' ');
@@ -53,7 +72,7 @@ export default function BottomSheet({
   return (
     <>
       <div
-        className={`${styles.scrim} ${sheetState === 'expanded' ? styles.scrimVisible : ''}`}
+        className={`${styles.scrim} ${sheetState === 'expanded' && !hasActiveActivity ? styles.scrimVisible : ''}`}
         onClick={() => !hasActiveActivity && onScrimClick()}
         aria-hidden="true"
       />
@@ -66,151 +85,43 @@ export default function BottomSheet({
         {/* Шапку можна тягнути й клацати мишею; для клавіатури й скрінрідерів
             розгортання — окрема кнопка-ручка (раніше вся шапка була role=button
             і містила всередині ще одну кнопку — вкладені інтерактивні елементи). */}
-        <div
-          className={styles.sheetHeader}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerCancel}
-          onClick={onHeaderClick}
-        >
-          <button
-            type="button"
-            className={styles.sheetHandle}
-            aria-expanded={sheetState === 'expanded'}
-            aria-label={sheetState === 'expanded' ? t('Згорнути панель') : t('Розгорнути панель')}
-            onClick={(e) => {
-              e.stopPropagation();
-              onHeaderClick();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
+        <div ref={visibleRef}>
+          <div
+            className={styles.sheetHeader}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
+            onClick={onHeaderClick}
+          >
+            {/* форму закривають хрестиком: випадковий дотик не має стерти введене */}
+            {!hasActiveActivity && <button
+              type="button"
+              className={styles.sheetHandle}
+              aria-expanded={sheetState === 'expanded'}
+              aria-label={sheetState === 'expanded' ? t('Згорнути панель') : t('Розгорнути панель')}
+              onClick={(e) => {
                 e.stopPropagation();
                 onHeaderClick();
-              }
-            }}
-          />
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onHeaderClick();
+                }
+              }}
+            />}
 
-          <div className={styles.heroRow}>
-            {hasActiveActivity ? (
-              <div className={styles.heroTitleBlock}>
-                <h2 className={styles.heroTitle}>{activeActivityLabel}</h2>
-              </div>
-            ) : selectedOpen ? (
-              <>
-                <div className={styles.heroRowParticipants}>
-                  <div className={styles.heroParticipantsCircle} aria-label={t('Вільних місць: {n}', { n: selectedOpen.spots_left })}>
-                    {selectedOpen.spots_left}
-                  </div>
-                  <span className={styles.heroRowParticipantsLabel}>
-                    {plural(selectedOpen.spots_left, ['місце', 'місця', 'місць'])}
-                  </span>
-                </div>
-                <div className={styles.heroTitleBlock}>
-                  <h2 className={styles.heroTitle}>{selectedOpen.title}</h2>
-                  <p className={styles.heroDistance}>{t('Відкрита активність')}</p>
-                </div>
-                <button
-                  type="button"
-                  className={styles.sheetBackBtn}
-                  onClick={(e) => { e.stopPropagation(); onOpenBack(); }}
-                  aria-label={t('Закрити')}
-                >
-                  ←
-                </button>
-              </>
-            ) : ongoingActivity ? (
-              <>
-                <div className={styles.heroRowParticipants}>
-                  <div
-                    className={styles.heroParticipantsCircle}
-                    aria-label={t('Учасників: {n}', { n: ongoingParticipantsCount })}
-                  >
-                    {ongoingParticipantsCount}
-                  </div>
-                  <span className={styles.heroRowParticipantsLabel}>
-                    {plural(ongoingParticipantsCount, ['учасник', 'учасники', 'учасників'])}
-                  </span>
-                </div>
-                <div className={styles.heroTitleBlock}>
-                  <h2 className={styles.heroTitle}>{ongoingActivity.title || t('Збір')}</h2>
-                  {(ongoingDistanceLabel || ongoingActivity.place_name) && (
-                    <p className={styles.heroDistance}>
-                      {[ongoingActivity.place_name, ongoingDistanceLabel].filter(Boolean).join(' · ')}
-                    </p>
-                  )}
-                </div>
-                {ongoingActivity.live_status === 'pending' && ongoingActivity.scheduled_at ? (
-                  <div className={styles.heroBadgeBlock}>
-                    <div className={styles.heroBadge}>
-                      <span className={`${styles.heroBadgeValue} ${styles.heroBadgeValueClock}`}>
-                        {new Date(ongoingActivity.scheduled_at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                    <span className={styles.heroBadgeLabel}>{t('старт')}</span>
-                  </div>
-                ) : (
-                <div className={styles.heroBadgeBlock}>
-                  <div className={styles.heroBadge}>
-                    <span className={`${styles.heroBadgeValue} ${styles.heroBadgeValueClock}`}>
-                      {ongoingActivity.duration_seconds
-                        ? formatClock(Math.max(0, ongoingActivity.duration_seconds * 1000 - ongoingElapsed))
-                        : formatClock(ongoingElapsed)}
-                    </span>
-                  </div>
-                  <span className={styles.heroBadgeLabel}>
-                    {ongoingActivity.duration_seconds ? t('залишилось') : t('триває')}
-                  </span>
-                </div>
-                )}
-              </>
-            ) : selectedZone ? (
-              <>
-                <div className={styles.heroRowParticipants}>
-                  <div
-                    className={styles.heroParticipantsCircle}
-                    aria-label={t('Учасників: {n}', { n: zoneParticipantsCount })}
-                  >
-                    {zoneParticipantsCount}
-                  </div>
-                  <span className={styles.heroRowParticipantsLabel}>
-                    {plural(zoneParticipantsCount, ['учасник', 'учасники', 'учасників'])}
-                  </span>
-                </div>
-                <div className={styles.heroTitleBlock}>
-                  <h2 className={styles.heroTitle}>{selectedZone.title}</h2>
-                  <p className={styles.heroDistance}>{t('Радіус: {n} м', { n: selectedZone.radius || 80 })}</p>
-                </div>
-                <button
-                  type="button"
-                  className={styles.sheetBackBtn}
-                  onClick={(e) => { e.stopPropagation(); onZoneBack(); }}
-                  aria-label={t('Закрити')}
-                >
-                  ←
-                </button>
-              </>
-            ) : (
-              <>
-                <div className={styles.heroTitleBlockLeft}>
-                  <p className={styles.kicker}>{t('Твоя зона активності')}</p>
-                  <h2 className={styles.heroTitle}>{t('Люди поруч')}</h2>
-                </div>
-                <div className={styles.heroBadgeBlock}>
-                  <div className={styles.heroBadge}>
-                    <span key={nearbyCount} className={styles.heroBadgeValue}>
-                      {nearbyCount}
-                    </span>
-                  </div>
-                  <span className={styles.heroBadgeLabel}>{t('поруч')}</span>
-                </div>
-              </>
-            )}
+            <div className={styles.heroRow}>
+              <SheetHeader hasActiveActivity={hasActiveActivity} {...header} />
+            </div>
           </div>
+          {peek}
         </div>
 
-        {children}
+        {/* у згорнутій шторці вміст не видно — тож до нього не дістатися й клавіатурою */}
+        <div className={styles.sheetContent} inert={isCollapsed}>{children}</div>
       </div>
     </>
   );

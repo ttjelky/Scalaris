@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../../../api/axios';
+import { metersBetween } from '../../../lib/geo';
 import { t } from '../../../i18n';
 
 // Радіус «поруч» (км). Сервер обрізає все, що більше 10.
@@ -12,14 +13,6 @@ const SEND_DISTANCE_M = 15;
 // Людей і зони поруч оновлюємо за таймером — навіть коли сам стоїш на місці,
 // інші рухаються. Раніше список оновлювався лише від твого руху.
 const POLL_EVERY_MS = 15000;
-
-function metersBetween([lat1, lng1], [lat2, lng2]) {
-  const toRad = (d) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.sqrt(h));
-}
 
 /**
  * Стежить за геопозицією, синхронізує її з сервером і тримає свіжими
@@ -118,6 +111,8 @@ export default function useGeoTracking(isAuthenticated) {
       (err) => {
         didRespond = true;
         setLoading(false);
+        // сигнал зник на хвилину — лишаємо карту з останньою відомою позицією
+        if (positionRef.current && err.code !== err.PERMISSION_DENIED) return;
         setError(
           err.code === err.PERMISSION_DENIED
             ? t('Доступ до геопозиції заборонено. Дозволь його в налаштуваннях браузера, щоб зʼявитися на карті.')

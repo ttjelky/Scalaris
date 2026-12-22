@@ -22,7 +22,7 @@
 }
 
 .map {
-  height: 220px;
+  height: 280px;
   margin-bottom: 14px;
   overflow: hidden;
   border-radius: var(--r-xl);
@@ -84,6 +84,7 @@
   composes: avatar from '../../styles/controls.module.css';
   width: 40px;
   height: 40px;
+  object-fit: cover;
 }
 
 .name {
@@ -152,4 +153,131 @@
   min-height: 34px;
   padding: 0 14px;
   font-size: 0.8125rem;
+}
+
+/* ---------- Мій результат: поле кольору активності й велике число ---------- */
+.hero {
+  position: relative;
+  margin-bottom: 14px;
+  padding: 26px 22px 24px;
+  border-radius: var(--r-xl);
+  background: var(--tone);
+  color: var(--on-pastel);
+  animation: hero-in 0.55s var(--ease-pop) both;
+}
+
+@keyframes hero-in {
+  from { opacity: 0; transform: scale(0.9); }
+}
+
+.heroValue,
+.heroCaption,
+.heroPlace {
+  margin: 0;
+}
+
+.heroValue {
+  font-size: var(--text-display);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.heroCaption {
+  margin-top: 6px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.heroPlace {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 8px 16px;
+  border-radius: var(--r-pill);
+  background: #121212;
+  color: #fff;
+  font-weight: 700;
+  animation: hero-in 0.45s var(--ease-pop) 0.9s both;
+}
+
+.confetti {
+  position: absolute;
+  top: 45%;
+  left: 40%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.confetti span {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  border: 2px solid #121212;
+  border-radius: 50%;
+  opacity: 0;
+  animation: confetti-fly 1.3s var(--ease-out) 0.25s;
+}
+
+@keyframes confetti-fly {
+  from { opacity: 1; transform: scale(0.2); }
+  70% { opacity: 1; }
+  to { opacity: 0; transform: translate(var(--x), var(--y)) scale(1); }
+}
+
+/* ---------- Пройдений шлях малюється від старту до фінішу ---------- */
+.map :global(path.map-track-casing) {
+  stroke: #121212;
+}
+
+.map :global(path.map-track) {
+  stroke: var(--accent);
+  stroke-dasharray: 1;
+  animation: track-draw 2s var(--ease-in-out) 0.5s both;
+}
+
+@keyframes track-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* ---------- Картинка для сторіс ---------- */
+.storyButton {
+  composes: primary from '../../styles/controls.module.css';
+  width: 100%;
+  min-height: 54px;
+  margin-bottom: 18px;
+}
+
+.storyOverlay {
+  composes: modalOverlay from '../../components/ConfirmDialog/ConfirmDialog.module.css';
+}
+
+.story {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.storyImage {
+  height: min(66dvh, 640px);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.storyActions {
+  display: flex;
+  gap: 8px;
+}
+
+.storyClose,
+.storyShare {
+  composes: primary from '../../styles/controls.module.css';
+  flex: 1;
+}
+
+.storyClose {
+  background: var(--card);
+  color: var(--ink);
 }

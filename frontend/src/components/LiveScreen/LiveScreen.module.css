@@ -1,0 +1,295 @@
+/* ── Екран під час руху ─────────────────────────────────────────────────
+   Завжди темний, у будь-якій темі: великі світлі цифри на чорному читаються
+   на сонці й на бігу, а ввечері не сліплять. */
+
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  padding: var(--edge-top) 20px max(20px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background: var(--live-bg);
+  color: var(--live-ink);
+  animation: live-in 0.4s var(--ease-out) both;
+}
+
+@keyframes live-in {
+  from { opacity: 0; transform: translateY(40px); }
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.glyph {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: var(--r-sm);
+  background: var(--tone);
+  color: var(--on-pastel);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--live-tile);
+  color: inherit;
+  cursor: pointer;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* маршрут відрізками: пройдені — лайм, поточний блимає */
+.track {
+  display: flex;
+  gap: 5px;
+  margin-top: 14px;
+}
+
+.trackOn,
+.trackNow,
+.trackOff {
+  flex: 1;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--live-tile);
+}
+
+.trackOn {
+  background: var(--accent);
+}
+
+.trackNow {
+  background: color-mix(in srgb, var(--accent) 45%, var(--live-tile));
+  animation: track-now 1.1s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes track-now {
+  to { opacity: 0.45; }
+}
+
+.center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 0;
+  text-align: center;
+  animation: checkpoint-in 0.5s var(--ease-pop) both;
+}
+
+@keyframes checkpoint-in {
+  from { opacity: 0; transform: scale(0.8); }
+}
+
+.dial {
+  display: grid;
+  place-items: center;
+  width: min(56vw, 34dvh, 280px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.needle {
+  width: 66%;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  transition: transform 0.25s linear;
+}
+
+.done {
+  color: var(--accent);
+}
+
+.big,
+.huge,
+.unit,
+.sub,
+.hint {
+  margin: 0;
+}
+
+.big {
+  margin-top: 18px;
+  font-size: var(--text-display);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.huge {
+  color: var(--accent);
+  font-size: var(--text-display-xl);
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  font-size: 2.125rem;
+  font-weight: 700;
+}
+
+.sub {
+  margin-top: 10px;
+  color: var(--live-muted);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.hint {
+  max-width: 34ch;
+  margin-top: 10px;
+  color: var(--live-muted);
+  font-size: 0.875rem;
+}
+
+.compass {
+  min-height: 48px;
+  margin-top: 14px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--live-tile);
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---------- Таблиця квесту ---------- */
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.boardRow,
+.boardMe {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: var(--r-md);
+  background: var(--live-tile);
+  font-weight: 600;
+}
+
+.boardMe {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.boardPlace {
+  width: 20px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.boardAvatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.boardName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.boardKm {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Низ: час і велика кнопка ---------- */
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.clock {
+  display: flex;
+  flex-direction: column;
+}
+
+.clockValue {
+  font-size: 2.75rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.clockLabel {
+  margin-top: 4px;
+  color: var(--live-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.map {
+  min-width: 132px;
+  min-height: 64px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--live-ink);
+  color: var(--live-bg);
+  font-size: 1.125rem;
+  font-weight: 700;
+  cursor: pointer;
+}

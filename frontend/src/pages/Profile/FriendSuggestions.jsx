@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getSuggestions } from '../../api/activities';
 import { sendFriendRequest } from '../../api/friends';
 import { plural, t } from '../../i18n';
+import Avatar from '../../components/Avatar/Avatar';
 import styles from './FriendSuggestions.module.css';
 
 /** «Можливо, ви знайомі» — люди зі спільних активностей, ще не друзі. */
@@ -32,7 +33,7 @@ export default function FriendSuggestions() {
         {people.map((p) => (
           <li key={p.id} className={styles.row}>
             <Link to={`/profile/${p.id}`} className={styles.who}>
-              <span className={styles.avatar}>{p.avatar ? <img src={p.avatar} alt="" /> : p.username.slice(0, 1).toUpperCase()}</span>
+              <Avatar person={p} img={styles.avatar} fallback={styles.avatar} />
               <span className={styles.name}>
                 {p.username}
                 <span className={styles.meta}>

@@ -1,21 +1,15 @@
 from django.contrib.auth import get_user_model
 from rest_framework import status
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from .cookies import REFRESH_COOKIE_NAME, clear_refresh_cookie, set_refresh_cookie
+from .throttles import LoginRateThrottle
 
 User = get_user_model()
-
-
-class LoginRateThrottle(AnonRateThrottle):
-    """Separate scope so login attempts are throttled independently of
-    general anonymous API traffic. Rate is configured via
-    REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']['login'] — see settings_snippet.py."""
-    scope = 'login'
 
 
 class EmailOrUsernameTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -24,10 +18,14 @@ class EmailOrUsernameTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         login = attrs.get('username', '')
+        user = None
         if '@' in login:
             user = User.objects.filter(email__iexact=login).first()
-            if user:
-                attrs['username'] = user.username
+        elif not User.objects.filter(username=login).exists():
+            # телефон любить починати з великої літери: «Jelky» = «jelky»
+            user = User.objects.filter(username__iexact=login).first()
+        if user:
+            attrs['username'] = user.username
         return super().validate(attrs)
 
 
@@ -79,7 +77,8 @@ class CookieTokenRefreshView(TokenRefreshView):
         serializer = TokenRefreshSerializer(data={'refresh': refresh_token})
         try:
             serializer.is_valid(raise_exception=True)
-        except (InvalidToken, TokenError):
+        except (InvalidToken, TokenError, AuthenticationFailed, User.DoesNotExist):
+            # токен прострочений або відкликаний, акаунт заблоковано чи видалено
             response = Response(
                 {'detail': 'Refresh token invalid or expired.'},
                 status=status.HTTP_401_UNAUTHORIZED,

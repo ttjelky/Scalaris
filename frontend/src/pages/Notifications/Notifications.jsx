@@ -13,6 +13,7 @@ import { formatDurationLong, formatMeters } from '../../utils/activity';
 import { parseApiError } from '../../utils/apiErrors';
 import { locale, t } from '../../i18n';
 // Сповіщення й заблоковані — однакові списки людей, стилі спільні
+import Avatar from '../../components/Avatar/Avatar';
 import styles from '../../styles/listPage.module.css';
 
 const CATEGORY = {
@@ -163,13 +164,7 @@ export default function Notifications() {
                 <li key={n.id} className={styles.card}>
                   <Link to={`/profile/${n.from_user.id}`} className={styles.userLink}>
                     <span className={styles.avatarWrap}>
-                      {n.from_user.avatar ? (
-                        <img src={n.from_user.avatar} alt={n.from_user.username} className={styles.avatarImg} />
-                      ) : (
-                        <span className={styles.avatarFallback}>
-                          {n.from_user.username?.slice(0, 1).toUpperCase()}
-                        </span>
-                      )}
+                      <Avatar person={n.from_user} img={styles.avatarImg} fallback={styles.avatarFallback} />
                     </span>
                     <span className={styles.userInfo}>
                       <span className={styles.username}>{n.from_user.username}</span>

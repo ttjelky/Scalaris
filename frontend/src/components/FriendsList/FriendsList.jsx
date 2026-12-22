@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getFriends } from '../../api/friends';
 import { t } from '../../i18n';
+import Avatar from '../Avatar/Avatar';
 import styles from './FriendsList.module.css';
 
 // спершу показуємо кількох — довгий список не витісняє решту профілю
@@ -66,13 +67,7 @@ export default function FriendsList() {
             <li key={friend.id} className={styles.card}>
               <Link to={`/profile/${friend.id}`} className={styles.userLink}>
                 <span className={styles.avatarWrap}>
-                  {friend.avatar ? (
-                    <img src={friend.avatar} alt={friend.username} className={styles.avatarImg} />
-                  ) : (
-                    <span className={styles.avatarFallback}>
-                      {friend.username?.slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
+                  <Avatar person={friend} img={styles.avatarImg} fallback={styles.avatarFallback} />
                 </span>
                 <span className={styles.userInfo}>
                   <span className={styles.username}>{friend.username}</span>

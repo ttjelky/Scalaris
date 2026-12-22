@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import ErrorBoundary from './components/ErrorBoundary/ErrorBoundary';
 import ProtectedRoute from './components/ProtectedRoute';
 import PublicOnlyRoute from './components/PublicOnlyRoute';
 import { AuthProvider } from './context/AuthContext';
@@ -40,47 +41,49 @@ function RouteFallback() {
 
 function App() {
   return (
-    <AuthProvider>
-      <NotificationsProvider>
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            {/* Незалогінений: Welcome → Реєстрація/Вхід. Залогіненого — одразу на /home. */}
-            <Route element={<PublicOnlyRoute />}>
-              <Route path="/" element={<WelcomeScreen />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/forgot-password" element={<ForgotPassword />} />
-              <Route path="/password-reset" element={<PasswordResetConfirm />} />
-            </Route>
+    <ErrorBoundary>
+      <AuthProvider>
+        <NotificationsProvider>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              {/* Незалогінений: Welcome → Реєстрація/Вхід. Залогіненого — одразу на /home. */}
+              <Route element={<PublicOnlyRoute />}>
+                <Route path="/" element={<WelcomeScreen />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/password-reset" element={<PasswordResetConfirm />} />
+              </Route>
 
-            {/* Лише після входу */}
-            <Route element={<ProtectedRoute />}>
-              <Route path="/home" element={<Home />} />
-              <Route path="/profile" element={<Profile />} />
-              <Route path="/profile/:id" element={<Profile />} />
-              <Route path="/notifications" element={<Notifications />} />
-              <Route path="/blocked-users" element={<BlockedUsers />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/history" element={<History />} />
-              <Route path="/results/:id" element={<Results />} />
-              <Route path="/leaderboard" element={<Leaderboard />} />
-            </Route>
+              {/* Лише після входу */}
+              <Route element={<ProtectedRoute />}>
+                <Route path="/home" element={<Home />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route path="/profile/:id" element={<Profile />} />
+                <Route path="/notifications" element={<Notifications />} />
+                <Route path="/blocked-users" element={<BlockedUsers />} />
+                <Route path="/settings" element={<Settings />} />
+                <Route path="/history" element={<History />} />
+                <Route path="/results/:id" element={<Results />} />
+                <Route path="/leaderboard" element={<Leaderboard />} />
+              </Route>
 
-            {/* Колбек Discord — поза обома гвардами: сюди повертається і анонімний
-                (вхід), і залогінений (прив'язка). Раніше маршрут був продубльований
-                під ProtectedRoute, і анонімного користувача перекидало на /login,
-                а код авторизації губився. */}
-            <Route path="/oauth/discord/callback" element={<DiscordCallback />} />
+              {/* Колбек Discord — поза обома гвардами: сюди повертається і анонімний
+                  (вхід), і залогінений (прив'язка). Раніше маршрут був продубльований
+                  під ProtectedRoute, і анонімного користувача перекидало на /login,
+                  а код авторизації губився. */}
+              <Route path="/oauth/discord/callback" element={<DiscordCallback />} />
 
-            {/* Запрошення посиланням і сторінка безпеки — доступні без гвардів */}
-            <Route path="/join/:code" element={<Join />} />
-            <Route path="/safe/:token" element={<Safe />} />
+              {/* Запрошення посиланням і сторінка безпеки — доступні без гвардів */}
+              <Route path="/join/:code" element={<Join />} />
+              <Route path="/safe/:token" element={<Safe />} />
 
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
-      </NotificationsProvider>
-    </AuthProvider>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </NotificationsProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
 

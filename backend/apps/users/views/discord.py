@@ -7,17 +7,13 @@ import urllib.request
 from django.conf import settings
 from rest_framework import permissions, status
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from ..cookies import set_refresh_cookie
 from ..models import User
 from ..serializers import UserSerializer
-
-
-class DiscordAuthRateThrottle(AnonRateThrottle):
-    scope = 'login'
+from ..throttles import DiscordAuthRateThrottle
 
 
 class DiscordOAuthMixin:
@@ -174,7 +170,12 @@ class DiscordAuthView(DiscordOAuthMixin, APIView):
                     {'detail': 'no_linked_account'},
                     status=status.HTTP_403_FORBIDDEN,
                 )
-            user = self._create_user(discord_id, email, profile)
+            # непідтверджену в Discord пошту не зберігаємо: на неї пішов би лист
+            # скидання пароля, а власником може бути інша людина
+            verified_email = email if profile.get('verified') is True else ''
+            user = self._create_user(discord_id, verified_email, profile)
+        elif not user.is_active:
+            return Response({'detail': 'Акаунт заблоковано.'}, status=status.HTTP_403_FORBIDDEN)
 
         refresh = RefreshToken.for_user(user)
         response = Response({'access': str(refresh.access_token)}, status=status.HTTP_200_OK)
@@ -182,10 +183,10 @@ class DiscordAuthView(DiscordOAuthMixin, APIView):
         return response
 
     def _create_user(self, discord_id, email, profile):
-        base_username = profile.get('username') or f'discord_{discord_id}'
+        base_username = (profile.get('username') or f'discord_{discord_id}').replace('@', '')[:140]
         username = base_username
         suffix = 1
-        while User.objects.filter(username=username).exists():
+        while User.objects.filter(username__iexact=username).exists():
             suffix += 1
             username = f'{base_username}{suffix}'
 

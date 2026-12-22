@@ -3,10 +3,6 @@ import api from '../../api/axios';
 import { locale, t } from '../../i18n';
 import styles from './ActivityChat.module.css';
 
-/**
- * Чат учасників активності. Історія — REST (останні 50), нові повідомлення —
- * з сокета активності (incoming), відправка — POST.
- */
 // Службові рядки сервер пише українською — перекладаємо відомі шаблони
 function systemText(text) {
   let m = text.match(/^(.+) приєднується$/);
@@ -18,7 +14,11 @@ function systemText(text) {
 
 const QUICK_REPLIES = ['Я на місці', 'Запізнююсь 5 хв', 'Де ви?', 'Вже йду'];
 
-export default function ActivityChat({ activityId, currentUser, incoming = [], readOnly, position }) {
+/**
+ * Чат учасників активності. Історія — REST (останні 50), нові повідомлення —
+ * з сокета активності (incoming), відправка — POST.
+ */
+export default function ActivityChat({ activityId, currentUser, incoming = [], syncVersion = 0, readOnly, position }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
@@ -26,15 +26,17 @@ export default function ActivityChat({ activityId, currentUser, incoming = [], r
   const [error, setError] = useState('');
   const listRef = useRef(null);
 
+  // перший стан сокета приходить одразу після відкриття — вдруге читати не треба
+  const reloadKey = Math.max(0, syncVersion - 1);
+
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     api.get(`/activities/${activityId}/messages/`)
       .then(({ data }) => { if (!cancelled) setHistory(Array.isArray(data) ? data : []); })
       .catch(() => { if (!cancelled) setError(t('Не вдалося завантажити чат.')); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [activityId]);
+  }, [activityId, reloadKey]);
 
   // історія + нові з сокета без дублів (своє повідомлення приходить і в POST, і з сокета)
   const messages = useMemo(() => {
@@ -118,7 +120,7 @@ export default function ActivityChat({ activityId, currentUser, incoming = [], r
         <p className={styles.hint}>{t('Активність завершилась — чат лише для читання.')}</p>
       ) : (
         <>
-        <div className={styles.quick} aria-label={t('Швидкі відповіді')}>
+          <div className={styles.quick} aria-label={t('Швидкі відповіді')}>
           {QUICK_REPLIES.map((q) => (
             <button key={q} type="button" className={styles.quickReply} onClick={() => post({ text: t(q) })} disabled={sending}>
               {t(q)}

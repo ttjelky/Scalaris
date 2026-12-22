@@ -17,6 +17,8 @@ Redis не потрібно — весь group_send/group_add відбуваєт
 Потребує channels>=4 (WebsocketCommunicator) та Django >=4.1 (підтримка
 `async def test_...` методів у TestCase/TransactionTestCase).
 """
+from unittest.mock import patch
+
 from asgiref.sync import sync_to_async
 from channels.routing import URLRouter
 from channels.testing import WebsocketCommunicator
@@ -83,7 +85,7 @@ class NotificationConsumerTests(TransactionTestCase):
     async def test_connect_with_valid_token_sends_initial_count(self):
         await sync_to_async(FriendRequest.objects.create)(from_user=self.bob, to_user=self.alice)
 
-        communicator = await open_socket(self.application, f'/api/ws/notifications/', token=self.token)
+        communicator = await open_socket(self.application, '/api/ws/notifications/', token=self.token)
 
         message = await communicator.receive_json_from()
         self.assertEqual(message['type'], 'notification_count')
@@ -92,7 +94,7 @@ class NotificationConsumerTests(TransactionTestCase):
         await communicator.disconnect()
 
     async def test_get_count_message_returns_current_count(self):
-        communicator = await open_socket(self.application, f'/api/ws/notifications/', token=self.token)
+        communicator = await open_socket(self.application, '/api/ws/notifications/', token=self.token)
         await communicator.receive_json_from()  # initial count on connect
 
         await sync_to_async(FriendRequest.objects.create)(from_user=self.bob, to_user=self.alice)
@@ -105,7 +107,7 @@ class NotificationConsumerTests(TransactionTestCase):
         await communicator.disconnect()
 
     async def test_notify_user_pushes_update_to_connected_socket(self):
-        communicator = await open_socket(self.application, f'/api/ws/notifications/', token=self.token)
+        communicator = await open_socket(self.application, '/api/ws/notifications/', token=self.token)
         await communicator.receive_json_from()  # initial count
 
         await sync_to_async(notify_user)(self.alice.pk, 5)
@@ -141,6 +143,37 @@ class ActivityConsumerTests(TransactionTestCase):
         communicator = await open_socket(self.application, f'/api/ws/activity/{self.activity.pk}/', token=token)
         await assert_closed_with(self, communicator, 4003)
 
+    async def test_pending_invitee_cannot_read_chat_socket(self):
+        token = str(AccessToken.for_user(self.bob))
+        communicator = await open_socket(self.application, f'/api/ws/activity/{self.activity.pk}/', token=token)
+        await assert_closed_with(self, communicator, 4003)
+
+    async def test_socket_closes_when_participant_leaves(self):
+        invitation = await sync_to_async(Invitation.objects.select_related('activity', 'to_user').get)()
+        await sync_to_async(invitation.accept)()
+        communicator = await open_socket(
+            self.application, f'/api/ws/activity/{self.activity.pk}/', token=str(AccessToken.for_user(self.bob)),
+        )
+        await communicator.receive_json_from()
+        await sync_to_async(invitation.leave)()
+        message = await communicator.receive_json_from()
+        self.assertEqual(message['participant']['status'], 'left')
+        await assert_closed_with(self, communicator, 4003)
+
+    async def test_garbage_messages_are_ignored(self):
+        communicator = await open_socket(self.application, f'/api/ws/activity/{self.activity.pk}/', token=self.token)
+        await communicator.receive_json_from()
+        for garbage in ('[1, 2]', '"text"', 'null', '{broken', 'x' * 10000):
+            await communicator.send_to(text_data=garbage)
+        await communicator.send_json_to({'type': 'get_state'})
+        self.assertEqual((await communicator.receive_json_from())['type'], 'activity_state')
+        await communicator.disconnect()
+
+    async def test_unauthenticated_socket_is_closed_by_timeout(self):
+        with patch('api.consumers.AUTH_TIMEOUT_SECONDS', 0.05):
+            communicator = await open_socket(self.application, f'/api/ws/activity/{self.activity.pk}/')
+            await assert_closed_with(self, communicator, 4001)
+
     async def test_connect_sends_current_activity_state(self):
         communicator = await open_socket(self.application, f'/api/ws/activity/{self.activity.pk}/', token=self.token)
 
@@ -153,7 +186,7 @@ class ActivityConsumerTests(TransactionTestCase):
         await communicator.disconnect()
 
     async def test_connect_to_nonexistent_activity_reports_unknown_state(self):
-        communicator = await open_socket(self.application, f'/api/ws/activity/999999/', token=self.token)
+        communicator = await open_socket(self.application, '/api/ws/activity/999999/', token=self.token)
 
         message = await communicator.receive_json_from()
         self.assertEqual(message['live_status'], 'unknown')

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import api, { clearAccessToken, onAuthFailure, setAccessToken, tryRestoreSession } from '../api/axios';
+import { disablePush } from '../lib/push';
 import { getDiscordRedirectUri } from '../utils/discordAuth';
 
 const AuthContext = createContext(null);
@@ -98,6 +99,8 @@ export function AuthProvider({ children }) {
   );
 
   const logout = useCallback(async () => {
+    // цим пристроєм може користуватися інша людина — сповіщення їй не потрібні
+    await disablePush().catch(() => {});
     try {
       await api.post('/users/logout/');
     } catch {

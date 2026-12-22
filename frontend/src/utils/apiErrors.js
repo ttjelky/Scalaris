@@ -1,6 +1,10 @@
 
-import { t } from '../i18n';const TRANSLATIONS = [
+import { getLang, t } from '../i18n';
+import en from '../i18n/en';
+
+const TRANSLATIONS = [
   [/no active account/i, t('Неправильний email/юзернейм або пароль.')],
+  [/username already exists/i, t('Це імʼя вже зайняте.')],
   [/already exists/i, t('Такий email вже зареєстровано.')],
   [/too short/i, t('Пароль закороткий — потрібно щонайменше 8 символів.')],
   [/too common/i, t('Цей пароль занадто простий і легко підбирається. Обери інший.')],
@@ -29,6 +33,8 @@ export function translateMessage(msg) {
   for (const [pattern, translated] of TRANSLATIONS) {
     if (pattern.test(msg)) return translated;
   }
+  // решту пояснень сервер пише українською вже для людини
+  if (/[а-яіїєґ]/i.test(msg) && (getLang() === 'uk' || en[msg])) return t(msg);
   return null;
 }
 

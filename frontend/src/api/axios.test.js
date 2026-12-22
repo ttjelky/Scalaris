@@ -97,3 +97,25 @@ describe('axios.js — PUBLIC_AUTH_PATHS exclusion', () => {
     }
   })
 })
+
+describe('axios.js — a failed refresh', () => {
+  const failRefreshWith = async (status) => {
+    vi.clearAllMocks()
+    vi.resetModules()
+    const mod = await import('../api/axios.js')
+    const onFailure = vi.fn()
+    mod.onAuthFailure(onFailure)
+    const onError = mod.default.interceptors.response.use.mock.calls[0][1]
+    mod.default.post.mockRejectedValueOnce(status ? { response: { status } } : new Error('Network Error'))
+    await expect(onError({ config: { url: '/users/me/', headers: {} }, response: { status: 401 } })).rejects.toBeTruthy()
+    return onFailure
+  }
+
+  it('signs out when the session has really ended', async () => {
+    expect(await failRefreshWith(401)).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([null, 502])('keeps the session when the server is unreachable (%s)', async (status) => {
+    expect(await failRefreshWith(status)).not.toHaveBeenCalled()
+  })
+})

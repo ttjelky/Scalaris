@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import api from '../../api/axios';
 import ConfirmDialog from '../../components/ConfirmDialog/ConfirmDialog';
 import { parseApiError } from '../../utils/apiErrors';
@@ -50,7 +49,7 @@ export default function ReportAction({ userId, username }) {
       <button type="button" className={styles.trigger} onClick={() => setOpen(true)}>
         {t('Поскаржитися')}
       </button>
-      {open && createPortal(
+      {open && (
         <ConfirmDialog
           title={t('Скарга на {name}', { name: username })}
           text={t('{name} не дізнається, хто поскаржився.', { name: username })}
@@ -84,9 +83,8 @@ export default function ReportAction({ userId, username }) {
             aria-label={t('Деталі')}
           />
           {error && <p className={styles.error} role="alert">{error}</p>}
-        </ConfirmDialog>,
-        document.body,
-      )}
+        </ConfirmDialog>
+        )}
     </>
   );
 }

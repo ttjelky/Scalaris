@@ -1,13 +1,16 @@
-from django.contrib.auth import update_session_auth_hash
+from django.conf import settings
 from django.db import transaction
+from django.db.models import Count, Q
 from django.http import Http404
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
 
-from ..cookies import clear_refresh_cookie
+from ..cookies import clear_refresh_cookie, set_refresh_cookie
 from ..models import PushSubscription, User
 from ..privacy import relations_for
+from ..push import push_enabled
 from ..serializers import (
     ChangeEmailSerializer,
     ChangePasswordSerializer,
@@ -16,6 +19,8 @@ from ..serializers import (
     UserPublicSerializer,
     UserSerializer,
 )
+from ..sessions import revoke_all_sessions
+from ..throttles import SensitiveActionThrottle
 
 
 class MeView(generics.RetrieveUpdateAPIView):
@@ -56,19 +61,24 @@ class UserStatsView(APIView):
 class ChangePasswordView(APIView):
     """POST /api/users/me/password/ — змінити або вперше встановити пароль."""
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [SensitiveActionThrottle]
 
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         request.user.set_password(serializer.validated_data['password'])
         request.user.save(update_fields=['password'])
-        update_session_auth_hash(request, request.user)
-        return Response({'detail': 'Пароль збережено.'})
+        # інші пристрої виходять з акаунта, цей лишається з новим токеном
+        revoke_all_sessions(request.user)
+        response = Response({'detail': 'Пароль збережено.'})
+        set_refresh_cookie(response, RefreshToken.for_user(request.user))
+        return response
 
 
 class ChangeEmailView(APIView):
     """POST /api/users/me/email/ — змінити пошту (потрібен пароль, якщо він є)."""
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [SensitiveActionThrottle]
 
     def post(self, request):
         serializer = ChangeEmailSerializer(data=request.data, context={'request': request})
@@ -81,15 +91,18 @@ class ChangeEmailView(APIView):
 class DeleteAccountView(APIView):
     """POST /api/users/me/delete/ — назавжди видалити акаунт і всі дані."""
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [SensitiveActionThrottle]
 
     def post(self, request):
         serializer = DeleteAccountSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
+        user = request.user
+        avatar, storage = user.avatar.name, user.avatar.storage
         with transaction.atomic():
-            user = request.user
-            if user.avatar:
-                user.avatar.delete(save=False)
+            revoke_all_sessions(user)
             user.delete()
+            if avatar:
+                transaction.on_commit(lambda: storage.delete(avatar))
         response = Response(status=status.HTTP_204_NO_CONTENT)
         clear_refresh_cookie(response)
         return response
@@ -119,7 +132,7 @@ class ExportDataView(APIView):
                 for a in Activity.objects.filter(creator=user)
             ],
             'invitations': list(Invitation.objects.filter(to_user=user).values(
-                'activity_id', 'status', 'created_at', 'arrived_at', 'distance_m',
+                'activity_id', 'status', 'created_at', 'arrived_at', 'distance_m', 'track',
             )),
             'messages': list(ActivityMessage.objects.filter(author=user).values('activity_id', 'text', 'created_at')),
             'reports_made': list(user.reports_made.values('reported_id', 'reason', 'details', 'created_at')),
@@ -150,9 +163,6 @@ class PushConfigView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        from django.conf import settings
-        from ..push import push_enabled
-
         return Response({'public_key': settings.VAPID_PUBLIC_KEY if push_enabled() else None})
 
 
@@ -162,7 +172,6 @@ class FriendSuggestionsView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        from django.db.models import Count, Q
         from apps.activities.models import Invitation
 
         me = request.user

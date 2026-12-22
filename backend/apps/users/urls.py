@@ -1,7 +1,6 @@
 from django.urls import path
-from rest_framework_simplejwt.views import TokenRefreshView
-from . import views
 
+from . import views
 from .views import (
     BlockedUsersListView,
     BlockView,
@@ -45,11 +44,11 @@ urlpatterns = [
     # Дії з конкретними користувачами
     path('<int:pk>/friend-request/', views.SendFriendRequestView.as_view(), name='send-friend-request'),
     path('<int:pk>/friend/', views.RemoveFriendView.as_view(), name='remove-friend'),
-    
+
     # Дії з конкретними запитами (по ID самого запиту, а не користувача)
     path('friend-requests/<int:pk>/accept/', views.AcceptFriendRequestView.as_view(), name='accept-friend-request'),
     path('friend-requests/<int:pk>/reject/', views.RejectFriendRequestView.as_view(), name='reject-friend-request'),
-    
+
     # Списки для поточного користувача (Me)
     path('me/friends/', views.FriendsListView.as_view(), name='my-friends'),
     path('me/friend-requests/sent/', views.SentFriendRequestsView.as_view(), name='sent-friend-requests'),

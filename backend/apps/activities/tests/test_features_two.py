@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.users.models import Report, User
 from ..models import (
-    Activity, ActivityMessage, Checkpoint, Invitation, Location, ParticipantCheckpoint, SafetyShare, ZonePresence,
+    Activity, ActivityMessage, Checkpoint, Invitation, Location, SafetyShare, ZonePresence,
 )
 from ..services import expire_invitations, process_location, send_reminders, start_scheduled
 from .base import BaseActivityTestCase, KYIV_LAT, KYIV_LNG, make_point
@@ -190,6 +190,24 @@ class FeaturesTwoTests(BaseActivityTestCase):
         self.assertEqual(bob['kudos'], 1)
         self.assertTrue(bob['kudos_given'])
 
+    def test_track_is_recorded_and_private(self):
+        activity = self._activity('quest', duration_seconds=3600, activated_at=timezone.now() - timedelta(minutes=10))
+        for user in (self.bob, self.carol):
+            Invitation.objects.create(from_user=self.alice, to_user=user, activity=activity, status='accepted')
+        # 5 м — шум GPS, до шляху не потрапляє
+        for shift in (0, 0.000045, STEP, 2 * STEP):
+            process_location(self.bob, make_point(KYIV_LAT + shift, KYIV_LNG))
+
+        self.login('bob')
+        track = self.client.get(f'/api/activities/{activity.pk}/results/').data['my_track']
+        self.assertEqual(len(track), 3)
+        self.assertEqual(track[0], [KYIV_LAT, KYIV_LNG])
+        self.client.credentials()
+        self.login('carol')
+        response = self.client.get(f'/api/activities/{activity.pk}/results/')
+        self.assertEqual(response.data['my_track'], [])
+        self.assertNotIn('track', response.data['participants'][0])
+
     def test_results_only_for_members(self):
         activity = self._activity(is_open=True)
         self.login('carol')
@@ -258,6 +276,8 @@ class FeaturesTwoTests(BaseActivityTestCase):
         self.assertEqual(stats['streak_weeks'], 1)
         earned = {b['id'] for b in stats['badges'] if b['earned']}
         self.assertIn('first_gathering', earned)
+        host = next(b for b in stats['badges'] if b['id'] == 'host_5')
+        self.assertEqual((host['progress'], host['target'], host['earned']), (0, 5, False))
 
     def test_quest_win_counts_against_other_participants(self):
         quest = self._activity(category='quest', live_status=Activity.LiveStatus.COMPLETED)

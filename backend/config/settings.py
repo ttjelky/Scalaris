@@ -2,19 +2,33 @@
 Django settings for config project.
 """
 
+import os
+import platform
+import sys
 from datetime import timedelta
 from pathlib import Path
+
 from decouple import config
-import sys
-import platform
-import os
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = config('SECRET_KEY')
+
+def _bool(name, default=False):
+    return config(name, default=str(default)).strip().lower() in ('true', '1', 'yes', 'on')
+
 
 # За замовчуванням — продакшн-режим. Для розробки явно DEBUG=True у .env.
-DEBUG = config('DEBUG', default='False').lower() == 'true'
+DEBUG = _bool('DEBUG')
+TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
+
+SECRET_KEY = config('SECRET_KEY')
+# Цим ключем підписано всі JWT: з ключем із прикладу будь-хто зайде під будь-ким
+if not DEBUG and not TESTING and (len(SECRET_KEY) < 32 or SECRET_KEY.startswith('change-me')):
+    raise ImproperlyConfigured(
+        'SECRET_KEY закороткий або взятий із прикладу. Згенеруй новий: '
+        'python -c "import secrets; print(secrets.token_urlsafe(64))"'
+    )
 
 
 def _csv(name, default=''):
@@ -42,17 +56,21 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
-    'django.middleware.common.CommonMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     # мова відповідей (помилки валідації) — за Accept-Language, за замовчуванням українська
     'django.middleware.locale.LocaleMiddleware',
+    'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+if not DEBUG and not TESTING:
+    # статика адмінки без окремого вебсервера; у розробці її роздає runserver
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
 AUTH_USER_MODEL = 'users.User'
 
@@ -76,7 +94,17 @@ TEMPLATES = [
     },
 ]
 
+STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage' if DEBUG or TESTING
+            else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        ),
+    },
+}
 
 FRONTEND_URL = config('FRONTEND_URL', default='https://localhost:5174').rstrip('/')
 
@@ -92,7 +120,7 @@ CORS_ALLOWED_ORIGIN_REGEXES = [
 CORS_ALLOW_CREDENTIALS = True
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(config('MEDIA_ROOT', default=str(BASE_DIR / 'media')))
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -101,12 +129,29 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    # Загальний захист від зловживань; окремі, суворіші ліміти — у views.
+    # Телефон із відкритою картою робить близько 30 запитів за хвилину.
+    'DEFAULT_THROTTLE_CLASSES': (
+        'apps.users.throttles.AnonThrottle',
+        'apps.users.throttles.UserThrottle',
+    ),
     'DEFAULT_THROTTLE_RATES': {
+        'anon': '120/min',
+        'user': '600/min',
         'login': '10/min',
-        'register': '5/hour',
+        'register': '10/hour',
         'password_reset': '5/hour',
+        'password_reset_confirm': '20/hour',
+        'sensitive': '10/min',
         'report': '20/day',
+        'friend_request': '60/hour',
+        'chat': '60/min',
+        'activity_create': '30/hour',
+        'invite': '60/hour',
     },
+    # Скільки довірених проксі стоїть перед сервером (Caddy — 1). Від цього
+    # залежить, яку адресу з X-Forwarded-For вважати справжньою.
+    'NUM_PROXIES': config('NUM_PROXIES', default=0 if DEBUG else 1, cast=int),
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
 }
@@ -120,12 +165,17 @@ SIMPLE_JWT = {
     'AUTH_HEADER_TYPES': ('Bearer',),
     'AUTH_COOKIE': 'refresh_token',
     'AUTH_COOKIE_PATH': '/',
-    'AUTH_COOKIE_SECURE': config('AUTH_COOKIE_SECURE', default='False').lower() == 'true',
+    'AUTH_COOKIE_SECURE': _bool('AUTH_COOKIE_SECURE'),
     'AUTH_COOKIE_SAMESITE': 'Lax',
 }
 
-# Шар каналів для WebSocket. Redis — для продакшену й кількох процесів.
+# Redis: шар каналів для WebSocket і кеш (лічильники обмежень запитів).
 # CHANNEL_LAYER=memory — локальна розробка без Redis (лише один процес сервера).
+REDIS_HOST = config('REDIS_HOST', default='127.0.0.1')
+REDIS_PORT = config('REDIS_PORT', default=6379, cast=int)
+REDIS_PASSWORD = config('REDIS_PASSWORD', default='')
+CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+
 if config('CHANNEL_LAYER', default='redis').lower() == 'memory':
     CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
 else:
@@ -133,14 +183,23 @@ else:
         'default': {
             'BACKEND': 'channels_redis.core.RedisChannelLayer',
             'CONFIG': {
-                'hosts': [(config('REDIS_HOST', default='127.0.0.1'), int(config('REDIS_PORT', default='6379')))],
+                'hosts': [{'host': REDIS_HOST, 'port': REDIS_PORT, 'password': REDIS_PASSWORD or None}],
             },
         },
     }
+    if not TESTING:
+        CACHES['default'] = {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': f'redis://{REDIS_HOST}:{REDIS_PORT}/1',
+            'OPTIONS': {
+                'password': REDIS_PASSWORD or None,
+                'socket_connect_timeout': 2, 'socket_timeout': 2,
+            },
+        }
 
+# Push і листи — у фоновому потоці, щоб не затримувати відповідь (див. users/background.py)
+BACKGROUND_TASKS_SYNC = TESTING
 
-# Database
-# https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
 DATABASES = {
     'default': {
@@ -150,6 +209,7 @@ DATABASES = {
         'PASSWORD': config('DB_PASSWORD', default='scalaris_pass'),
         'HOST': config('DB_HOST', default='localhost'),
         'PORT': config('DB_PORT', default='5432'),
+        'OPTIONS': {'connect_timeout': 5},
     }
 }
 
@@ -178,7 +238,10 @@ EMAIL_BACKEND = (
 )
 EMAIL_HOST = config('EMAIL_HOST', default='smtp.gmail.com')
 EMAIL_PORT = int(config('EMAIL_PORT', default='587'))
-EMAIL_USE_TLS = True
+# 587 — STARTTLS (EMAIL_USE_TLS), 465 — SSL одразу (EMAIL_USE_SSL); разом не вмикаються
+EMAIL_USE_SSL = _bool('EMAIL_USE_SSL', EMAIL_PORT == 465)
+EMAIL_USE_TLS = not EMAIL_USE_SSL and _bool('EMAIL_USE_TLS', True)
+EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default=EMAIL_HOST_USER or 'no-reply@scalaris.app')
 
 # Web Push (див. apps/users/push.py). Порожні — push вимкнено.
@@ -188,13 +251,11 @@ VAPID_SUBJECT = config('VAPID_SUBJECT', default=f'mailto:{DEFAULT_FROM_EMAIL}')
 
 # Роздавати /media/ (аватари) самим Django. У продакшені краще віддавати їх
 # nginx/Caddy, але без проксі вмикайте SERVE_MEDIA=True — інакше аватари 404.
-SERVE_MEDIA = config('SERVE_MEDIA', default=str(DEBUG)).lower() == 'true'
+SERVE_MEDIA = _bool('SERVE_MEDIA', DEBUG)
 
 DISCORD_CLIENT_ID = config('DISCORD_CLIENT_ID', default='')
 DISCORD_CLIENT_SECRET = config('DISCORD_CLIENT_SECRET', default='')
 DISCORD_REDIRECT_URI = config('DISCORD_REDIRECT_URI', default='')
-
-STATIC_URL = 'static/'
 
 # GDAL / GEOS. На Linux (Docker) Django знаходить їх сам — шлях не задаємо.
 # Шлях з .env застосовуємо, лише якщо файл справді існує: так один і той самий
@@ -211,12 +272,14 @@ for _name, _default in (('GDAL_LIBRARY_PATH', _gdal_default), ('GEOS_LIBRARY_PAT
 
 # ---------- Безпека в продакшені ----------
 # (у тестах вимкнено: test-клієнт ходить по http і отримував би 301)
-TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
 if not DEBUG and not TESTING:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-    SECURE_SSL_REDIRECT = config('SECURE_SSL_REDIRECT', default='True').lower() == 'true'
+    SECURE_SSL_REDIRECT = _bool('SECURE_SSL_REDIRECT', True)
+    # healthcheck контейнера ходить напряму по http
+    SECURE_REDIRECT_EXEMPT = [r'^api/health/$']
     SECURE_HSTS_SECONDS = int(config('SECURE_HSTS_SECONDS', default='2592000'))  # 30 днів
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    # вмикай, лише якщо ВСІ піддомени працюють по https
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = _bool('SECURE_HSTS_INCLUDE_SUBDOMAINS')
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SIMPLE_JWT['AUTH_COOKIE_SECURE'] = True
@@ -226,6 +289,9 @@ if not DEBUG and not TESTING:
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
-    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'formatters': {'line': {'format': '{asctime} {levelname} {name}: {message}', 'style': '{'}},
+    'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'line'}},
     'root': {'handlers': ['console'], 'level': config('LOG_LEVEL', default='INFO')},
+    # 400/401/404 — звичайна робота API, а не проблеми сервера
+    'loggers': {'django.request': {'level': 'ERROR'}},
 }

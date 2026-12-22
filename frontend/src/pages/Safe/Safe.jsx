@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
-import { MapContainer, Marker, TileLayer } from 'react-leaflet';
+import { MapContainer, Marker } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
+import BaseMap from '../../components/Map/BaseMap';
 import { ownIcon, gatheringIcon } from '../../components/Map/icons';
-import { TILE_ATTRIBUTION, TILE_MAX_ZOOM, TILE_URL } from '../../lib/mapTiles';
 import { locale, t } from '../../i18n';
 import styles from './Safe.module.css';
 
@@ -20,8 +20,9 @@ export default function Safe() {
   useEffect(() => {
     let cancelled = false;
     const load = () => axios.get(`/api/safety/${token}/`)
-      .then(({ data: d }) => { if (!cancelled) setData(d); })
-      .catch(() => { if (!cancelled) setError(t('Посилання недійсне.')); });
+      .then(({ data: d }) => { if (!cancelled) { setData(d); setError(''); } })
+      // мережа могла зникнути на хвилину — не лякаємо близьку людину, спробуємо ще
+      .catch((err) => { if (!cancelled && err.response?.status === 404) setError(t('Посилання недійсне.')); });
     load();
     const timer = setInterval(load, 30000);
     return () => { cancelled = true; clearInterval(timer); };
@@ -50,7 +51,7 @@ export default function Safe() {
       {data?.active && loc && (
         <div className={styles.map}>
           <MapContainer center={[loc.latitude, loc.longitude]} zoom={16} className={styles.mapInner} key={`${loc.latitude},${loc.longitude}`}>
-            <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} maxZoom={TILE_MAX_ZOOM} />
+            <BaseMap />
             <Marker position={[loc.latitude, loc.longitude]} icon={ownIcon} />
             {data.activity && <Marker position={[data.activity.latitude, data.activity.longitude]} icon={gatheringIcon} />}
           </MapContainer>

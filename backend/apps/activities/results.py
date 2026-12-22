@@ -73,5 +73,7 @@ def build_results(activity, viewer):
             for cp in checkpoints
         ],
         'point': {'latitude': activity.point.y, 'longitude': activity.point.x},
+        # шлях — лише свій: де ходили інші, їхня справа
+        'my_track': next((inv.track for inv in invitations if inv.to_user_id == viewer.pk), []),
         'participants': rows,
     }

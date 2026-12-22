@@ -33,9 +33,14 @@
 
 .sheetCollapsed,
 .sheetClosing {
-  max-height: 108px;
+  max-height: var(--sheet-peek, 108px);
   overflow: hidden;
   padding: 12px 20px 16px;
+}
+
+/* створення: карта над шторкою — робоча, тож шторка невисока */
+.sheetForm {
+  max-height: 62dvh;
 }
 
 /* закриття — швидше й без пружини, щоб аркуш не «підстрибував» на виході */
@@ -68,7 +73,7 @@
   display: block;
   width: 36px;
   height: 5px;
-  margin: -10px auto 8px;
+  margin: -10px auto 0;
   padding: 10px 24px;
   border: 0;
   border-radius: var(--r-pill);
@@ -92,7 +97,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  min-height: 64px;
+  min-height: 52px;
 }
 
 .heroTitleBlock,
@@ -113,13 +118,21 @@
   align-items: flex-start;
 }
 
-.kicker {
+/* «13 людей · 3 події» — числа крупніші за слова */
+.nearbySummary {
+  display: flex;
+  gap: 14px;
   margin: 0;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
   color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.nearbySummary strong {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .heroTitle {
@@ -278,6 +291,17 @@
 .sheetCollapsed .checkpointProgress,
 .sheetCollapsed .leaveBtn {
   display: none;
+}
+
+/* лише щоб вимикати вміст цілком — на розкладку не впливає */
+.sheetContent {
+  display: contents;
+}
+
+/* щоб край вмісту не визирав з-під згорнутої шторки; зникає, коли вона вже зʼїхала */
+.sheetCollapsed .sheetContent {
+  visibility: hidden;
+  transition: visibility 0s 0.3s;
 }
 
 /* ---------- Пояснення під шапкою ---------- */
@@ -707,7 +731,7 @@
 .filterBadge {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--edge-bottom) + 118px);
+  bottom: calc(var(--edge-bottom) + var(--sheet-peek, 108px) + 10px);
   z-index: var(--z-sticky);
   padding: 8px 14px;
   border-radius: var(--r-pill);
@@ -773,6 +797,43 @@
   margin: 12px 0 2px;
 }
 
+.quickRow > * {
+  flex: 1 1 0;
+}
+
+/* значок над підписом: три рівні плитки замість стіни кнопок */
+.quickTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 68px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--control);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.quickTileActive {
+  background: var(--btn-bg);
+  color: var(--btn-text);
+}
+
+.lateRow {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.lateRow > * {
+  flex: 1;
+}
+
 .quickChip {
   composes: chip from '../../styles/controls.module.css';
   min-height: 36px;
@@ -798,46 +859,6 @@
 
 .suspicious {
   color: var(--warning);
-}
-
-/* підказка кросу: до наступного чекпоінту + стрілка напрямку */
-.nextHint {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 4px 0 8px;
-  padding: 12px 14px;
-  border-radius: var(--r-lg);
-  background: var(--accent-soft);
-}
-
-.arrow {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--btn-bg);
-  color: var(--btn-text);
-  transition: transform 0.4s var(--ease-out);
-}
-
-.nextText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 0.875rem;
-}
-
-.nextText strong {
-  font-size: 1.125rem;
-  letter-spacing: -0.01em;
-}
-
-.nextText span {
-  color: var(--muted);
-  font-size: 0.75rem;
 }
 
 /* заявки на приєднання (бачить автор) */
@@ -891,13 +912,23 @@
   letter-spacing: -0.01em;
 }
 
-button.nextHint {
+/* велика кнопка внизу згорнутої шторки: «Почати» або «На весь екран» */
+.startBtn {
+  composes: primary from '../../styles/controls.module.css';
   width: 100%;
-  border: 0;
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-  transition: var(--press);
+  min-height: 58px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.liveBtn {
+  composes: primary from '../../styles/controls.module.css';
+  width: 100%;
+  min-height: 52px;
+  margin-top: 8px;
 }
 
 .coldStart {

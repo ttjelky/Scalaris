@@ -1,0 +1,22 @@
+# Прямі залежності. Повний закріплений список — requirements.txt, оновлення:
+#   python -m venv /tmp/v && /tmp/v/bin/pip install -r requirements.in && /tmp/v/bin/pip freeze > requirements.txt
+Django>=6.0.8,<6.1
+djangorestframework>=3.18.2,<4
+djangorestframework-simplejwt>=5.5.1,<6
+django-cors-headers>=4.9,<5
+channels>=4.3,<5
+channels_redis>=4.3,<5
+daphne>=4.2,<5
+psycopg2-binary>=2.9.12,<3
+pillow>=12.3
+python-decouple>=3.8,<4
+pywebpush>=2.5,<3
+redis>=8,<9
+whitenoise>=6.9,<7
+# мінімальні версії транзитивних пакетів без відомих вразливостей
+PyJWT>=2.15
+cryptography>=50
+Twisted>=26.10
+sqlparse>=0.6
+msgpack>=1.2.3
+tzdata

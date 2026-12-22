@@ -1,0 +1,142 @@
+/* ── Створення активності: кроки в невисокій шторці, карта лишається видною ── */
+
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: step-in 0.32s var(--ease-out) both;
+}
+
+@keyframes step-in {
+  from { opacity: 0; transform: translateX(18px); }
+}
+
+.lead {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.label {
+  composes: fieldLabel from '../../styles/controls.module.css';
+}
+
+.locate {
+  composes: chip from '../../styles/controls.module.css';
+  align-self: flex-start;
+}
+
+/* маршрут кросу: номери в порядку проходження, дотик прибирає */
+.route {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.routeStop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--tone);
+  color: var(--on-pastel);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---------- «Додатково» ---------- */
+.more {
+  border-radius: var(--r-lg);
+  background: var(--soft);
+}
+
+.more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: var(--r-lg);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.more summary::after {
+  content: '+';
+  color: var(--muted);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.more[open] summary::after {
+  content: '−';
+}
+
+.moreBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 16px 16px;
+}
+
+/* ---------- Низ: де я в кроках і велика кнопка під великий палець ---------- */
+.footer {
+  position: sticky;
+  bottom: -20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 -20px -20px;
+  padding: 10px 20px 20px;
+  background: linear-gradient(transparent, var(--card) 14px);
+}
+
+.dots {
+  display: flex;
+  gap: 5px;
+}
+
+.dot,
+.dotOn {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--control-active);
+}
+
+.dotOn {
+  background: var(--ink);
+}
+
+.next {
+  composes: primary from '../../styles/controls.module.css';
+  flex: 1;
+  min-height: 56px;
+  font-size: 1.125rem;
+}
+
+.serverError {
+  composes: formError from '../../styles/controls.module.css';
+}

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../../api/axios';
 import useActivitySocket from '../../../hooks/useActivitySocket';
 import useElapsedTime from '../../../hooks/useElapsedTime';
-import { haversineDistanceKm, formatDistance } from '../../../utils/activity';
+import { metersBetween } from '../../../lib/geo';
+import { formatMeters } from '../../../utils/activity';
 import { t } from '../../../i18n';
 
 /**
@@ -25,22 +26,17 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
 
   const isCreator = ongoingActivity && user && ongoingActivity.creator?.id === user.id;
 
+  const loadCurrent = useCallback(async () => {
+    const { data } = await api.get('/activities/my-active/');
+    return data || null;
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        const { data } = await api.get('/activities/my-active/');
-        if (!cancelled && data) {
-          setOngoingActivity(data);
-        }
-      } catch {
-        // немає поточної активності або мережа — карта працює й без неї
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    // немає поточної активності або мережі — карта працює й без неї
+    loadCurrent().then((data) => { if (!cancelled && data) setOngoingActivity(data); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [loadCurrent]);
 
   // Кінець кросу/квесту за часом вирішує сервер. Коли таймер на екрані дійшов
   // до нуля — питаємо сервер, а не ховаємо активність самі.
@@ -50,16 +46,17 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
   useEffect(() => {
     if (!timeIsUp) return undefined;
     let cancelled = false;
-    api.get('/activities/my-active/').then(({ data }) => {
-      if (cancelled) return;
-      if (!data || data.id !== ongoingActivity?.id) {
-        onNotice?.(t('Час вийшов — активність завершено'));
-        if (ongoingActivity) onEnded?.(ongoingActivity, 'completed');
-        setOngoingActivity(data || null);
-        setSheetState('collapsed');
-      }
+    // годинники пристрою й сервера можуть розходитись — питаємо, доки сервер не завершить
+    const check = () => loadCurrent().then((data) => {
+      if (cancelled || data?.id === ongoingActivity.id) return;
+      onNotice?.(t('Час вийшов — активність завершено'));
+      onEnded?.(ongoingActivity, 'completed');
+      setOngoingActivity(data);
+      setSheetState('collapsed');
     }).catch(() => {});
-    return () => { cancelled = true; };
+    check();
+    const timer = setInterval(check, 5000);
+    return () => { cancelled = true; clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeIsUp]);
 
@@ -67,15 +64,38 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
     participants: wsParticipants,
     cancelled: wsCancelled,
     endReason,
+    liveStatus: wsLiveStatus,
     incomingMessages,
+    syncVersion,
   } = useActivitySocket(ongoingActivity?.id || null);
 
+  const activityId = ongoingActivity?.id;
+  const requestIds = wsParticipants.filter((p) => p.status === 'requested').map((p) => p.id).join();
+  const leftElsewhere = wsParticipants.some((p) => p.id === user?.id && ['left', 'declined'].includes(p.status));
+
   useEffect(() => {
-    if (!ongoingActivity?.id) return;
-    if (wsParticipants.length > 0) {
-      setOngoingActivity((prev) => (prev && prev.id === ongoingActivity.id ? { ...prev, participants: wsParticipants } : prev));
-    }
-  }, [wsParticipants, ongoingActivity?.id]);
+    if (!activityId || wsParticipants.length === 0) return;
+    // заявки — не учасники: для них окремий список join_requests
+    const participants = wsParticipants.filter((p) => p.status !== 'requested');
+    setOngoingActivity((prev) => (prev?.id === activityId ? { ...prev, participants } : prev));
+  }, [wsParticipants, activityId]);
+
+  // нова заявка або старт запланованої — сокет шле лише сам факт, подробиці беремо в сервера
+  useEffect(() => {
+    if (!activityId || !(requestIds || wsLiveStatus === 'active')) return undefined;
+    let cancelled = false;
+    api.get(`/activities/${activityId}/`).then(({ data }) => {
+      if (!cancelled) setOngoingActivity((prev) => (prev?.id === activityId ? data : prev));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [activityId, requestIds, wsLiveStatus]);
+
+  // вийшли з активності на іншому пристрої
+  useEffect(() => {
+    if (!leftElsewhere) return;
+    setOngoingActivity(null);
+    setHideNonParticipants(false);
+  }, [leftElsewhere, setHideNonParticipants]);
 
   useEffect(() => {
     if (wsCancelled && ongoingActivity) {
@@ -94,8 +114,7 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
 
   const ongoingDistanceLabel = useMemo(() => {
     if (!position || !ongoingActivity?.latitude || !ongoingActivity?.longitude) return null;
-    const km = haversineDistanceKm(position, [ongoingActivity.latitude, ongoingActivity.longitude]);
-    return formatDistance(km);
+    return formatMeters(metersBetween(position, [ongoingActivity.latitude, ongoingActivity.longitude]));
   }, [position, ongoingActivity]);
 
   const ongoingParticipantsCount = useMemo(
@@ -190,5 +209,6 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
     handleLeaveActivity,
     handleDeleteActivity,
     incomingMessages,
+    syncVersion,
   };
 }

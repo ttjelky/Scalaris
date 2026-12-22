@@ -1,0 +1,109 @@
+/* ── Картки «що поруч» у шторці: гортаються вбік ───────────────────────── */
+
+.rail {
+  display: flex;
+  gap: 8px;
+  margin: 4px -20px 12px;
+  padding: 0 20px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 20px;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.rail::-webkit-scrollbar {
+  display: none;
+}
+
+.card {
+  display: flex;
+  flex: 0 0 min(320px, 92%);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 10px 6px 6px;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--tone) 26%, var(--card));
+  scroll-snap-align: start;
+}
+
+/* одна картка — на всю ширину, без порожнечі збоку */
+.card:only-child {
+  flex-basis: 100%;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.glyph {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: var(--r-sm);
+  background: var(--tone);
+  color: var(--on-pastel);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title,
+.facts {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.facts {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.go {
+  composes: primary from '../../styles/controls.module.css';
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.note {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.empty {
+  margin: 4px 0 14px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}

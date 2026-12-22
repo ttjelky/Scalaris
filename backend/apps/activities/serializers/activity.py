@@ -8,94 +8,11 @@ from rest_framework import serializers
 
 from apps.users.models import User
 from apps.users.serializers import UserPublicSerializer
-from apps.users.notify import notify
-from apps.users.privacy import relations_for
-from ..models import Activity, ActivityMessage, Checkpoint, Invitation, Location, participant_payload
-
-# Кого можна запросити: друга — завжди, незнайомця — лише якщо він був
-# поруч з точкою активності (≤ INVITE_RADIUS_KM) протягом останньої доби.
-# Без цього правила будь-хто міг розсилати запрошення всім користувачам.
-INVITE_RADIUS_KM = 10
-INVITE_FRESHNESS = timedelta(hours=24)
-
-CATEGORY_LABELS = {
-    Activity.Category.GATHERING: 'збір',
-    Activity.Category.CROSS: 'крос',
-    Activity.Category.QUEST: 'квест',
-}
-
-
-def validate_invitees(request, users, point):
-    """Перевіряє список запрошених; повертає його або кидає ValidationError."""
-    rel = relations_for(request)
-    blocked = [u.username for u in users if rel.any_block(u.pk)]
-    if blocked:
-        raise serializers.ValidationError('Не можна запросити: ' + ', '.join(blocked) + '.')
-
-    strangers = [u for u in users if not rel.is_friend(u.pk)]
-    if strangers and point is not None:
-        from django.contrib.gis.measure import D
-        nearby_ids = set(
-            Location.objects.filter(
-                user__in=strangers,
-                updated_at__gte=timezone.now() - INVITE_FRESHNESS,
-                point__distance_lte=(point, D(km=INVITE_RADIUS_KM)),
-            ).values_list('user_id', flat=True)
-        )
-        far = [u.username for u in strangers if u.pk not in nearby_ids]
-        if far:
-            raise serializers.ValidationError(
-                'Запрошувати можна друзів або людей поруч. Далеко: ' + ', '.join(far) + '.'
-            )
-    return users
-
-
-FRIENDS_NEARBY_KM = 5
-
-
-def notify_friends_nearby(activity, already_invited):
-    """Push друзям поруч, які дали згоду: «Друг почав крос поруч — приєднатись?»"""
-    from django.contrib.gis.measure import D
-
-    creator = activity.creator
-    invited_ids = {u.pk for u in already_invited}
-    friends = creator.friends.filter(
-        notify_friends_nearby=True,
-        location__updated_at__gte=timezone.now() - timedelta(minutes=30),
-        location__point__distance_lte=(activity.point, D(km=FRIENDS_NEARBY_KM)),
-    ).exclude(pk__in=invited_ids)
-    label = CATEGORY_LABELS.get(activity.category, 'активність')
-    for friend in friends:
-        notify(friend, f'{creator.username} почав(ла) {label} поруч', f'«{activity.title}» — приєднатись?')
-
-
-def notify_invited(activity, users):
-    label = CATEGORY_LABELS.get(activity.category, 'активність')
-    for user in users:
-        notify(user, f'Запрошення на {label}', f'{activity.creator.username}: «{activity.title}»')
-
-
-class CheckpointWriteSerializer(serializers.Serializer):
-    """Один чекпоїнт при створенні кросу."""
-    latitude = serializers.FloatField()
-    longitude = serializers.FloatField()
-    order = serializers.IntegerField(min_value=1)
-    radius_m = serializers.IntegerField(min_value=5, max_value=200, default=30)
-
-
-class CheckpointReadSerializer(serializers.ModelSerializer):
-    latitude = serializers.SerializerMethodField()
-    longitude = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Checkpoint
-        fields = ['id', 'order', 'latitude', 'longitude', 'radius_m']
-
-    def get_latitude(self, obj):
-        return obj.point.y
-
-    def get_longitude(self, obj):
-        return obj.point.x
+from ..models import Activity, Checkpoint, Invitation, participant_payload
+from ..services import broadcast_state, notify_people
+from .checkpoint import CheckpointReadSerializer, CheckpointWriteSerializer
+from .fields import LatitudeField, LongitudeField, avatar_url
+from .invites import notify_friends_nearby, notify_invited, taken_spots, validate_invitees
 
 
 class ActivitySerializer(serializers.ModelSerializer):
@@ -103,12 +20,15 @@ class ActivitySerializer(serializers.ModelSerializer):
     Створення/редагування/детальний перегляд однієї активності.
     """
     MAX_PARTICIPANTS = 8
+    MAX_CHECKPOINTS = 30
 
     creator = UserPublicSerializer(read_only=True)
-    latitude = serializers.FloatField(write_only=True)
-    longitude = serializers.FloatField(write_only=True)
+    latitude = LatitudeField(write_only=True)
+    longitude = LongitudeField(write_only=True)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+    geofence_radius_m = serializers.IntegerField(required=False, min_value=10, max_value=500)
     participant_ids = serializers.PrimaryKeyRelatedField(
-        queryset=User.objects.all(),
+        queryset=User.objects.filter(is_active=True),
         many=True,
         write_only=True,
         required=False,
@@ -123,9 +43,11 @@ class ActivitySerializer(serializers.ModelSerializer):
     )
     duration_seconds = serializers.IntegerField(
         required=False,
+        allow_null=True,
         min_value=30,
         max_value=86400,
-        help_text='Тривалість кросу в секундах (30с – 24год).'
+        help_text='Тривалість кросу чи квесту в секундах (30с – 24год). '
+                  'Крос без тривалості закінчується, коли фінішують усі.'
     )
     participants = serializers.SerializerMethodField()
     checkpoints = CheckpointReadSerializer(many=True, read_only=True)
@@ -134,7 +56,19 @@ class ActivitySerializer(serializers.ModelSerializer):
 
     def get_participants(self, obj):
         invitations = sorted(obj.invitations.all(), key=lambda inv: inv.created_at)
-        return [participant_payload(inv) for inv in invitations]
+        member = self._is_member(obj)
+        return [participant_payload(inv, with_distance=member) for inv in invitations]
+
+    def _is_member(self, obj):
+        """Чи бере поточний користувач участь (без запиту в базу на кожен рядок)."""
+        request = self.context.get('request')
+        if not request:
+            return False
+        return obj.creator_id == request.user.pk or any(
+            inv.to_user_id == request.user.pk
+            and inv.status in (Invitation.Status.ACCEPTED, Invitation.Status.ARRIVED)
+            for inv in obj.invitations.all()
+        )
 
     class Meta:
         model = Activity
@@ -159,7 +93,7 @@ class ActivitySerializer(serializers.ModelSerializer):
             return []
         return [
             {'id': inv.to_user_id, 'username': inv.to_user.username,
-             'avatar': inv.to_user.avatar.url if inv.to_user.avatar else None}
+             'avatar': avatar_url(inv.to_user)}
             for inv in obj.invitations.all() if inv.status == Invitation.Status.REQUESTED
         ]
 
@@ -173,16 +107,6 @@ class ActivitySerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Плануй не далі ніж на два тижні вперед.')
         return value
 
-    def validate_latitude(self, value):
-        if not -90.0 <= value <= 90.0:
-            raise serializers.ValidationError("Широта повинна бути в діапазоні від -90 до 90.")
-        return value
-
-    def validate_longitude(self, value):
-        if not -180.0 <= value <= 180.0:
-            raise serializers.ValidationError("Довгота повинна бути в діапазоні від -180 до 180.")
-        return value
-
     def validate_participant_ids(self, value):
         request = self.context['request']
 
@@ -192,10 +116,9 @@ class ActivitySerializer(serializers.ModelSerializer):
             )
         validate_invitees(request, value, None)
 
-        if len(value) > self.MAX_PARTICIPANTS:
-            raise serializers.ValidationError(
-                f"Максимум {self.MAX_PARTICIPANTS} учасників на одну активність."
-            )
+        # стільки дозволяє max_participants; точне число місць перевіряє validate()
+        if len(value) > 20:
+            raise serializers.ValidationError('Максимум 20 учасників на одну активність.')
 
         if len(set(u.pk for u in value)) != len(value):
             raise serializers.ValidationError(
@@ -204,7 +127,19 @@ class ActivitySerializer(serializers.ModelSerializer):
 
         return value
 
+    def validate_max_participants(self, value):
+        if self.instance is not None and value < taken_spots(self.instance):
+            raise serializers.ValidationError('Уже зайнято більше місць.')
+        return value
+
+    def validate_checkpoints_data(self, value):
+        if len(value) > self.MAX_CHECKPOINTS:
+            raise serializers.ValidationError(f'Максимум {self.MAX_CHECKPOINTS} чекпоїнтів.')
+        return value
+
     def validate(self, attrs):
+        if self.instance is not None and not self.instance.is_live:
+            raise serializers.ValidationError('Активність уже завершилась — змінити її не можна.')
         lat = attrs.get('latitude')
         lng = attrs.get('longitude')
         if (lat is None) != (lng is None):
@@ -218,15 +153,6 @@ class ActivitySerializer(serializers.ModelSerializer):
             if not checkpoints_data or len(checkpoints_data) < 2:
                 raise serializers.ValidationError(
                     {"checkpoints_data": "Для кросу потрібно мінімум 2 чекпоїнти."}
-                )
-            duration = attrs.get('duration_seconds')
-            if duration is None:
-                raise serializers.ValidationError(
-                    {"duration_seconds": "Для кросу тривалість обов'язкова."}
-                )
-            if duration < 30:
-                raise serializers.ValidationError(
-                    {"duration_seconds": "Мінімальна тривалість — 30 секунд."}
                 )
             orders = [cp['order'] for cp in checkpoints_data]
             if sorted(orders) != list(range(1, len(orders) + 1)):
@@ -258,10 +184,6 @@ class ActivitySerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"participant_ids": f"Запрошених більше, ніж місць ({limit})."}
                 )
-            if len(participants) > self.MAX_PARTICIPANTS:
-                raise serializers.ValidationError(
-                    {"participant_ids": f"Максимум {self.MAX_PARTICIPANTS} учасників на одну активність."}
-                )
 
         return attrs
 
@@ -269,9 +191,8 @@ class ActivitySerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         data['latitude'] = instance.point.y
         data['longitude'] = instance.point.x
-        request = self.context.get('request')
         # посилання-запрошення бачать лише учасники (інакше будь-хто міг би ним скористатися)
-        if 'share_code' in data and (not request or not instance.is_participant(request.user)):
+        if 'share_code' in data and not self._is_member(instance):
             data['share_code'] = None
         return data
 
@@ -354,17 +275,23 @@ class ActivitySerializer(serializers.ModelSerializer):
             if instance.live_status != Activity.LiveStatus.PENDING:
                 raise serializers.ValidationError({'scheduled_at': 'Активність уже почалась — час не змінити.'})
             changes.append('час')
-            instance.started_at = new_time or timezone.now()
             instance.reminder_sent = False
+            if new_time and new_time > timezone.now():
+                instance.started_at = new_time
+            else:
+                # планування прибрали або час уже настав — починаємо зараз
+                validated_data['scheduled_at'] = None
+                instance.started_at = instance.activated_at = timezone.now()
+                instance.live_status = Activity.LiveStatus.ACTIVE
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
 
         if changes and instance.category != Activity.Category.ZONE:
-            from ..services import _notify_people
             what = ' і '.join(changes)
-            _notify_people(instance, f'Змінено {what}', f'«{instance.title}» — перевір деталі')
+            notify_people(instance, f'Змінено {what}', f'«{instance.title}» — перевір деталі', exclude_creator=True)
+            broadcast_state(instance.pk)
         return instance
 
 
@@ -378,176 +305,3 @@ class ActivityListSerializer(ActivitySerializer):
     def get_distance_km(self, obj):
         distance = getattr(obj, 'distance', None)
         return round(distance.km, 2) if distance is not None else None
-
-
-class InviteMoreSerializer(serializers.Serializer):
-    """Дозапросити людей у вже створену активність."""
-    participant_ids = serializers.PrimaryKeyRelatedField(queryset=User.objects.filter(is_active=True), many=True)
-
-    def validate_participant_ids(self, value):
-        activity = self.context['activity']
-        request = self.context['request']
-        already = set(activity.invitations.values_list('to_user_id', flat=True)) | {activity.creator_id}
-        fresh = [u for u in value if u.pk not in already]
-        if not fresh:
-            raise serializers.ValidationError('Усі ці люди вже запрошені.')
-        total = taken_spots(activity) + len(fresh)
-        if total > activity.max_participants:
-            raise serializers.ValidationError(f'Максимум {activity.max_participants} учасників.')
-        validate_invitees(request, fresh, activity.point)
-        return fresh
-
-    def save(self):
-        activity = self.context['activity']
-        users = self.validated_data['participant_ids']
-        Invitation.objects.bulk_create([
-            Invitation(from_user=activity.creator, to_user=u, activity=activity) for u in users
-        ])
-        notify_invited(activity, users)
-        for inv in activity.invitations.filter(to_user__in=users).select_related('to_user', 'activity'):
-            inv._notify_participants()
-        return users
-
-
-def taken_spots(activity):
-    """Скільки місць зайнято (без автора): запрошені, що не відмовились і не вийшли."""
-    return activity.invitations.exclude(to_user_id=activity.creator_id).exclude(
-        status__in=[Invitation.Status.DECLINED, Invitation.Status.LEFT, Invitation.Status.EXPIRED],
-    ).count()
-
-
-class ActivityMessageSerializer(serializers.ModelSerializer):
-    """Повідомлення чату: текст, точка на карті (kind=location) або системне."""
-    author = serializers.SerializerMethodField()
-    latitude = serializers.FloatField(write_only=True, required=False)
-    longitude = serializers.FloatField(write_only=True, required=False)
-    kind = serializers.ChoiceField(
-        choices=[ActivityMessage.Kind.TEXT, ActivityMessage.Kind.LOCATION], required=False,
-    )
-
-    class Meta:
-        model = ActivityMessage
-        fields = ['id', 'author', 'kind', 'text', 'latitude', 'longitude', 'created_at']
-        read_only_fields = ['id', 'author', 'created_at']
-
-    def get_author(self, obj):
-        return {
-            'id': obj.author_id,
-            'username': obj.author.username,
-            'avatar': obj.author.avatar.url if obj.author.avatar else None,
-        }
-
-    def validate(self, attrs):
-        kind = attrs.get('kind', ActivityMessage.Kind.TEXT)
-        text = (attrs.get('text') or '').strip()
-        attrs['text'] = text
-        if kind == ActivityMessage.Kind.LOCATION:
-            lat, lng = attrs.pop('latitude', None), attrs.pop('longitude', None)
-            if lat is None or lng is None or not (-90 <= lat <= 90 and -180 <= lng <= 180):
-                raise serializers.ValidationError('Потрібна точка на карті.')
-            attrs['point'] = Point(lng, lat, srid=4326)
-        else:
-            attrs.pop('latitude', None)
-            attrs.pop('longitude', None)
-            if not text:
-                raise serializers.ValidationError({'text': 'Порожнє повідомлення.'})
-        return attrs
-
-    def to_representation(self, instance):
-        data = super().to_representation(instance)
-        data['latitude'] = instance.point.y if instance.point else None
-        data['longitude'] = instance.point.x if instance.point else None
-        return data
-
-
-def system_message(activity, user, text):
-    """Службовий рядок у чаті («X приєднався», «Y запізнюється на 10 хв») + розсилка в сокет."""
-    message = ActivityMessage.objects.create(
-        activity=activity, author=user, kind=ActivityMessage.Kind.SYSTEM, text=text,
-    )
-    try:
-        from api.consumers import notify_chat_message
-        notify_chat_message(activity.pk, ActivityMessageSerializer(message).data)
-    except Exception:
-        pass
-    return message
-
-
-class OpenActivitySerializer(serializers.ModelSerializer):
-    """Відкрита активність на карті: що, де, коли, скільки місць і мій статус."""
-    creator = serializers.SerializerMethodField()
-    latitude = serializers.SerializerMethodField()
-    longitude = serializers.SerializerMethodField()
-    participants_count = serializers.SerializerMethodField()
-    spots_left = serializers.SerializerMethodField()
-    distance_m = serializers.SerializerMethodField()
-    my_status = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Activity
-        fields = [
-            'id', 'title', 'description', 'category', 'place_name', 'latitude', 'longitude',
-            'scheduled_at', 'started_at', 'live_status', 'duration_seconds', 'requires_approval',
-            'max_participants', 'participants_count', 'spots_left', 'distance_m', 'my_status', 'creator',
-        ]
-
-    def get_creator(self, obj):
-        return {'id': obj.creator_id, 'username': obj.creator.username,
-                'avatar': obj.creator.avatar.url if obj.creator.avatar else None}
-
-    def get_latitude(self, obj):
-        return obj.point.y
-
-    def get_longitude(self, obj):
-        return obj.point.x
-
-    def get_participants_count(self, obj):
-        return taken_spots(obj)
-
-    def get_spots_left(self, obj):
-        return max(0, obj.max_participants - taken_spots(obj))
-
-    def get_distance_m(self, obj):
-        distance = getattr(obj, 'distance', None)
-        return round(distance.m) if distance is not None else None
-
-    def get_my_status(self, obj):
-        request = self.context.get('request')
-        if not request:
-            return None
-        if obj.creator_id == request.user.pk:
-            return 'creator'
-        inv = next((i for i in obj.invitations.all() if i.to_user_id == request.user.pk), None)
-        return inv.status if inv else None
-
-
-class ActivityHistorySerializer(serializers.ModelSerializer):
-    """Рядок історії: що, коли, з ким, чим закінчилось і мій результат."""
-    creator = serializers.SerializerMethodField()
-    participants_count = serializers.IntegerField(read_only=True)
-    my_result = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Activity
-        fields = [
-            'id', 'title', 'category', 'live_status', 'started_at', 'completed_at',
-            'duration_seconds', 'creator', 'participants_count', 'my_result',
-        ]
-
-    def get_creator(self, obj):
-        return {'id': obj.creator_id, 'username': obj.creator.username}
-
-    def get_my_result(self, obj):
-        user = self.context['request'].user
-        inv = obj.invitations.filter(to_user=user).first()
-        if inv is None:
-            return None
-        result = {'status': inv.status}
-        if obj.category == Activity.Category.QUEST:
-            ranking = list(obj.invitations.order_by('-distance_m').values_list('to_user_id', flat=True))
-            result['distance_km'] = round(inv.distance_m / 1000, 2)
-            result['place'] = ranking.index(user.pk) + 1 if user.pk in ranking else None
-        if obj.category == Activity.Category.CROSS:
-            result['checkpoints_passed'] = inv.passed_checkpoints.count()
-            result['checkpoints_total'] = obj.checkpoints.count()
-        return result

@@ -1,14 +1,18 @@
-import { LogoutIcon } from './icons';
+import { useState } from 'react';
+import { LogoutIcon } from '../../components/icons';
+import LogoutDialog from '../../components/LogoutDialog/LogoutDialog';
+import { t } from '../../i18n';
 import styles from './LogoutSection.module.css';
 
-import { t } from '../../i18n';
-export default function LogoutSection({ onClick }) {
+export default function LogoutSection() {
+  const [confirming, setConfirming] = useState(false);
   return (
-    <button className={styles.logoutButton} onClick={onClick} type="button">
-      <span className={styles.logoutIcon} aria-hidden="true">
-        <LogoutIcon />
-      </span>
-      {t('Вийти з акаунту')}
-    </button>
+    <>
+      <button className={styles.logoutButton} onClick={() => setConfirming(true)} type="button">
+        <span className={styles.logoutIcon} aria-hidden="true"><LogoutIcon size={18} /></span>
+        {t('Вийти з акаунту')}
+      </button>
+      {confirming && <LogoutDialog onClose={() => setConfirming(false)} />}
+    </>
   );
 }

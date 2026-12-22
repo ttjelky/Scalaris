@@ -5,7 +5,14 @@
 запрошення на ще живі активності (без заблокованих). Раніше ця формула
 копіювалась у п'ять місць і рахувала запрошення на давно скасовані збори.
 """
+import logging
+
 from django.db.models import Q
+
+from .background import run_in_background
+from .push import push_enabled, send_push
+
+logger = logging.getLogger(__name__)
 
 
 def pending_friend_requests(user):
@@ -36,18 +43,18 @@ def pending_count(user):
 
 def refresh_count(user):
     """Оновити лічильник у відкритих вкладках користувача."""
+    from api.consumers import notify_user
+
     try:
-        from api.consumers import notify_user
-        notify_user(user.pk, pending_count(user))
+        count = pending_count(user)
     except Exception:
-        pass
+        logger.exception('Не вдалося порахувати сповіщення')
+        return
+    notify_user(user.pk, count)
 
 
 def notify(user, title, body, url='/notifications'):
     """Нова подія для користувача: лічильник + push (якщо налаштовано)."""
     refresh_count(user)
-    try:
-        from .push import send_push
-        send_push(user, title, body, url=url)
-    except Exception:
-        pass
+    if push_enabled():
+        run_in_background(send_push, user, title, body, url=url)

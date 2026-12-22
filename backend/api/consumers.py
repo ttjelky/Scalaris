@@ -11,15 +11,25 @@ WebSocket-канали Scalaris.
   ws/activity/<id>/   — учасники live-активності + чат
   ws/zones/           — видалені ігрові зони (для всіх на карті)
 """
+import asyncio
 import json
+import logging
 
+from asgiref.sync import async_to_sync
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
+from channels.layers import get_channel_layer
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import AccessToken
 
+logger = logging.getLogger(__name__)
+
 AUTH_FAILED = 4001
 FORBIDDEN = 4003
+
+# Скільки чекаємо на перше повідомлення з токеном і яке найдовше приймаємо
+AUTH_TIMEOUT_SECONDS = 10
+MAX_MESSAGE_CHARS = 8192
 
 
 class TokenAuthConsumer(AsyncWebsocketConsumer):
@@ -30,24 +40,41 @@ class TokenAuthConsumer(AsyncWebsocketConsumer):
     async def connect(self):
         self.user = None
         await self.accept()
+        self._auth_timer = asyncio.create_task(self._close_unless_authenticated())
+
+    async def _close_unless_authenticated(self):
+        await asyncio.sleep(AUTH_TIMEOUT_SECONDS)
+        if self.user is None:
+            await self.close(code=AUTH_FAILED)
+
+    def _stop_auth_timer(self):
+        timer = getattr(self, '_auth_timer', None)
+        if timer is not None:
+            timer.cancel()
+            self._auth_timer = None
 
     async def receive(self, text_data=None, bytes_data=None):
+        if not text_data or len(text_data) > MAX_MESSAGE_CHARS:
+            return
         try:
-            data = json.loads(text_data or '')
-        except (json.JSONDecodeError, TypeError):
+            data = json.loads(text_data)
+        except (ValueError, RecursionError):
+            return
+        if not isinstance(data, dict):
             return
 
         if self.user is None:
             if data.get('type') != 'auth' or not await self._authenticate(data.get('token')):
                 await self.close(code=AUTH_FAILED)
                 return
+            self._stop_auth_timer()
             await self.on_authenticated()
             return
 
         await self.on_message(data)
 
     async def _authenticate(self, token):
-        if not token:
+        if not token or not isinstance(token, str):
             return False
         try:
             access_token = AccessToken(token)
@@ -58,6 +85,7 @@ class TokenAuthConsumer(AsyncWebsocketConsumer):
         return self.user is not None
 
     async def disconnect(self, close_code):
+        self._stop_auth_timer()
         if self.group_name:
             await self.channel_layer.group_discard(self.group_name, self.channel_name)
 
@@ -105,7 +133,8 @@ class NotificationConsumer(TokenAuthConsumer):
 
 
 class ActivityConsumer(TokenAuthConsumer):
-    """Учасники live-активності й чат. Підключитися може лише творець або запрошений."""
+    """Учасники live-активності й чат. Лише для творця й тих, хто прийняв
+    запрошення (для зони — хто був у ній за добу): ті самі права, що й у REST-чаті."""
 
     async def on_authenticated(self):
         self.activity_id = int(self.scope['url_route']['kwargs']['activity_id'])
@@ -133,6 +162,13 @@ class ActivityConsumer(TokenAuthConsumer):
             'participant': event['participant'],
             'activity_status': event['activity_status'],
         })
+        participant = event['participant']
+        if participant.get('id') == self.user.pk and participant.get('status') in ('left', 'declined'):
+            # вийшов — більше не бачить ні чату, ні позицій
+            await self.close(code=FORBIDDEN)
+
+    async def state_changed(self, event):
+        await self.send_state()
 
     async def activity_cancelled(self, event):
         await self.send_json({'type': 'activity_cancelled', 'reason': event.get('reason', 'cancelled')})
@@ -142,16 +178,14 @@ class ActivityConsumer(TokenAuthConsumer):
 
     @database_sync_to_async
     def _is_participant(self):
-        """True — творець або запрошений; None — активності немає (сокет
-        лишається відкритим і повідомляє стан «unknown»)."""
-        from apps.activities.models import Activity, Invitation
+        """True — учасник; None — активності немає (сокет лишається відкритим
+        і повідомляє стан «unknown»)."""
+        from apps.activities.models import Activity
 
         activity = Activity.objects.filter(pk=self.activity_id).first()
         if activity is None:
             return None
-        if activity.creator_id == self.user.pk:
-            return True
-        return Invitation.objects.filter(activity=activity, to_user=self.user).exists()
+        return activity.is_participant(self.user)
 
     @database_sync_to_async
     def get_activity_state(self):
@@ -161,7 +195,7 @@ class ActivityConsumer(TokenAuthConsumer):
         if activity is None:
             return None
         invitations = (
-            activity.invitations.select_related('to_user', 'activity')
+            activity.invitations.select_related('to_user__location', 'activity')
             .prefetch_related('passed_checkpoints')
             .order_by('created_at')
         )
@@ -184,10 +218,12 @@ class ZoneBroadcastConsumer(TokenAuthConsumer):
 # ---------- Надсилання з синхронного коду (views, models) ----------
 
 def _group_send(group, message):
-    from asgiref.sync import async_to_sync
-    from channels.layers import get_channel_layer
-
-    async_to_sync(get_channel_layer().group_send)(group, message)
+    """Сповіщення в сокет — додаток до основної дії: якщо Redis недоступний,
+    запит користувача все одно має завершитися успішно."""
+    try:
+        async_to_sync(get_channel_layer().group_send)(group, message)
+    except Exception:
+        logger.exception('Не вдалося надіслати подію %s у %s', message.get('type'), group)
 
 
 def notify_user(user_id, count):
@@ -200,6 +236,11 @@ def notify_activity_participants(activity_id, participant, activity_status):
         'participant': participant,
         'activity_status': activity_status,
     })
+
+
+def notify_activity_state(activity_id):
+    """Змінилося одразу все (наприклад, запланована активність почалася)."""
+    _group_send(f'activity_{activity_id}', {'type': 'state_changed'})
 
 
 def notify_activity_cancelled(activity_id, reason='cancelled'):

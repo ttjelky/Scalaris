@@ -1,34 +1,25 @@
 import styles from './ProfileEditForm.module.css';
 
 import { t } from '../../i18n';
-export default function ProfileEditForm({
-  bioDraft,
-  setBioDraft,
-  phoneDraft,
-  setPhoneDraft,
-  saveError,
-  saving,
-  onSave,
-  onCancel,
-}) {
+export default function ProfileEditForm({ editor: { draft, change, error, saving, save, close } }) {
   return (
     <div className={styles.editForm}>
-      {saveError && (
+      {error && (
         <p className={styles.formError} role="alert">
-          {saveError}
+          {error}
         </p>
       )}
       <label className={styles.field}>
         <span className={styles.label}>{t('Про себе')}</span>
         <textarea
           className={styles.textarea}
-          value={bioDraft}
-          onChange={(e) => setBioDraft(e.target.value)}
+          value={draft.bio}
+          onChange={(e) => change({ bio: e.target.value })}
           maxLength={280}
           rows={4}
           placeholder={t('Розкажи щось про себе…')}
         />
-        <span className={styles.charCount}>{bioDraft.length}/280</span>
+        <span className={styles.charCount}>{draft.bio.length}/280</span>
       </label>
 
       <label className={styles.field}>
@@ -36,8 +27,8 @@ export default function ProfileEditForm({
         <input
           type="tel"
           className={styles.textInput}
-          value={phoneDraft}
-          onChange={(e) => setPhoneDraft(e.target.value)}
+          value={draft.phone}
+          onChange={(e) => change({ phone: e.target.value })}
           placeholder="+380 xx xxx xx xx"
           autoComplete="tel"
         />
@@ -45,10 +36,10 @@ export default function ProfileEditForm({
       </label>
 
       <div className={styles.editActions}>
-        <button className={styles.cancelButton} onClick={onCancel} type="button" disabled={saving}>
+        <button className={styles.cancelButton} onClick={close} type="button" disabled={saving}>
           {t('Скасувати')}
         </button>
-        <button className={styles.saveButton} onClick={onSave} type="button" disabled={saving}>
+        <button className={styles.saveButton} onClick={save} type="button" disabled={saving}>
           {saving ? t('Зберігаємо…') : t('Зберегти')}
         </button>
       </div>

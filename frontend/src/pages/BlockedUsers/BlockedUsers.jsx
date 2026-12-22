@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import PageTopbar from '../../components/PageTopbar/PageTopbar';
 // Сповіщення й заблоковані — однакові списки людей, стилі спільні
+import Avatar from '../../components/Avatar/Avatar';
 import styles from '../../styles/listPage.module.css';
 
 import { t } from '../../i18n';
@@ -94,11 +95,7 @@ export default function BlockedUsers() {
               <li key={u.id} className={styles.card}>
                 <Link to={`/profile/${u.id}`} className={styles.userLink}>
                   <span className={styles.avatarWrap}>
-                    {u.avatar ? (
-                      <img src={u.avatar} alt={u.username} className={styles.avatarImg} />
-                    ) : (
-                      <span className={styles.avatarFallback}>{u.username?.slice(0, 1).toUpperCase()}</span>
-                    )}
+                    <Avatar person={u} img={styles.avatarImg} fallback={styles.avatarFallback} />
                   </span>
                   <span className={styles.userInfo}>
                     <span className={styles.username}>{u.username}</span>

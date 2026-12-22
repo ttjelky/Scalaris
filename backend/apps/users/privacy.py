@@ -90,16 +90,6 @@ def snap(value):
     return round(round(value / APPROX_GRID_DEG) * APPROX_GRID_DEG, 6)
 
 
-def visible_users_q(viewer):
-    """Користувачі, яких viewer може бачити взагалі (без блокувань в обидва боки)."""
-    rel = Relations(viewer)
-    return ~Q(pk__in=rel.blocking_ids | rel.blocked_by_ids)
-
-
-def blocked_between(a, b):
-    return Block.objects.filter(Q(blocker=a, blocked=b) | Q(blocker=b, blocked=a)).exists()
-
-
 def cut_ties(blocker, blocked):
     """Наслідки блокування: дружба, запити й спільні запрошення зникають."""
     from apps.activities.models import Invitation
@@ -110,5 +100,5 @@ def cut_ties(blocker, blocked):
     ).delete()
     Invitation.objects.filter(
         Q(from_user=blocker, to_user=blocked) | Q(from_user=blocked, to_user=blocker),
-        status=Invitation.Status.PENDING,
+        status__in=[Invitation.Status.PENDING, Invitation.Status.REQUESTED],
     ).update(status=Invitation.Status.DECLINED)

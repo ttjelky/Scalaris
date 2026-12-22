@@ -1,13 +1,16 @@
+from datetime import timedelta
+
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from ..models import Block, Report, User
 from ..notify import refresh_count
 from ..privacy import cut_ties
 from ..serializers import ReportSerializer, UserPublicSerializer
+from ..throttles import ReportThrottle
 
 
 class BlockView(APIView):
@@ -76,9 +79,7 @@ class BlockedUsersListView(generics.ListAPIView):
 class ReportUserView(APIView):
     """POST — поскаржитись на юзера (причина + опційні деталі)."""
     permission_classes = [permissions.IsAuthenticated]
-
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = 'report'
+    throttle_classes = [ReportThrottle]
 
     def post(self, request, pk):
         if pk == request.user.pk:
@@ -100,9 +101,6 @@ AUTO_HIDE_REPORTERS = 3
 
 
 def auto_hide_if_needed(user):
-    from datetime import timedelta
-    from django.utils import timezone
-
     reporters = (
         Report.objects.filter(
             reported=user, status=Report.Status.OPEN,

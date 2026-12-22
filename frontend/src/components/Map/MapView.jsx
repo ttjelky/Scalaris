@@ -1,17 +1,19 @@
 import { forwardRef, useMemo, useState } from 'react';
-import { MapContainer, Marker, TileLayer } from 'react-leaflet';
+import { MapContainer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import styles from './MapView.module.css';
+import BaseMap from './BaseMap';
+import DraftLayer from './DraftLayer';
 import { ownIcon } from './icons';
 import { RecenterOnMove, ZoomWatcher } from './MapControls';
+import SmoothMarker from './SmoothMarker';
 import ZonesLayer from './ZonesLayer';
 import GatheringLayer from './GatheringLayer';
 import CheckpointLayer from './CheckpointLayer';
 import ClusterLayer from './ClusterLayer';
 import ProfileMiniCard from './ProfileMiniCard';
 import OpenActivitiesLayer from './OpenActivitiesLayer';
-import { TILE_ATTRIBUTION, TILE_MAX_ZOOM, TILE_URL } from './tiles';
 
 const INITIAL_ZOOM = 14;
 // Below this zoom level, dots are packed close together and a nickname
@@ -34,10 +36,12 @@ const LABEL_ZOOM_THRESHOLD = 15;
 // For cross activities — shows all checkpoints as numbered markers on the
 // map, highlights the current one, and draws a route from the user to it.
 //
+// `draft` (optional): активність, яку саме створюють, — див. DraftLayer.
+//
 // `onViewProfile` (optional): called with a person object when someone taps
 // "Перейти в профіль" on the mini profile card opened from a cluster popup.
 // Left to the caller since navigation (route, modal, etc.) is app-specific.
-const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, checkpoints, zones, onZoneClick, openActivities, onOpenActivityClick, className, onViewProfile }, ref) {
+const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, checkpoints, zones, onZoneClick, openActivities, onOpenActivityClick, draft, className, onViewProfile }, ref) {
   const [zoom, setZoom] = useState(INITIAL_ZOOM);
   const showLabels = zoom >= LABEL_ZOOM_THRESHOLD;
   const acceptedIds = gathering?.acceptedIds || [];
@@ -57,13 +61,9 @@ const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, 
         zoomControl={false}
         className={className || styles.map}
       >
-        <TileLayer
-          url={TILE_URL}
-          attribution={TILE_ATTRIBUTION}
-          maxZoom={TILE_MAX_ZOOM}
-        />
+        <BaseMap />
         <ZoomWatcher onZoomChange={setZoom} />
-        <Marker position={position} icon={ownIcon} />
+        <SmoothMarker position={position} icon={ownIcon} zIndexOffset={500} />
 
         <ZonesLayer zones={zones} onZoneClick={onZoneClick} />
 
@@ -86,6 +86,7 @@ const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, 
           showLabels={showLabels}
           onSelectPerson={setProfilePerson}
         />
+        {draft && <DraftLayer {...draft} />}
         <RecenterOnMove position={position} />
       </MapContainer>
 

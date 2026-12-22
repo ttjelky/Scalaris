@@ -1,36 +1,31 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { MapContainer, Marker, Polyline, TileLayer } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
+import { useLocation, useParams } from 'react-router-dom';
 import { getResults, giveKudos } from '../../api/activities';
 import { sendFriendRequest } from '../../api/friends';
+import Avatar from '../../components/Avatar/Avatar';
 import PageTopbar from '../../components/PageTopbar/PageTopbar';
-import { makeCheckpointIcon } from '../../components/Map/icons';
-import { TILE_ATTRIBUTION, TILE_MAX_ZOOM, TILE_URL } from '../../lib/mapTiles';
+import { CATEGORY_LABEL } from '../../lib/activityGlyphs';
+import { headline, metric } from '../../lib/results';
+import { makeStoryImage } from '../../lib/storyImage';
 import { formatClock } from '../../utils/activity';
 import { locale, t } from '../../i18n';
+import ResultHero from './ResultHero';
+import RouteMap from './RouteMap';
+import StoryDialog from './StoryDialog';
 import styles from './Results.module.css';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
-const CATEGORY = { gathering: 'Збір', cross: 'Крос', quest: 'Квест' };
-
-function metric(category, row) {
-  if (category === 'quest') return t('{n} км', { n: row.distance_km.toFixed(2) });
-  if (category === 'cross') {
-    if (row.finish_seconds != null) return formatClock(row.finish_seconds * 1000);
-    return t('{n} чекп.', { n: row.checkpoints_passed });
-  }
-  if (row.arrived_seconds != null) return t('на місці за {time}', { time: formatClock(row.arrived_seconds * 1000) });
-  return row.status === 'left' ? t('вийшов(ла)') : t('не дійшов(ла)');
-}
 
 /** Підсумок активності: місця, час, маршрут, подяки й «додати в друзі». */
 export default function Results() {
   const { id } = useParams();
+  const { state } = useLocation();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(null);
   const [sent, setSent] = useState(() => new Set());
+  const [story, setStory] = useState(null);
+  const [storyState, setStoryState] = useState('idle'); // 'idle' | 'busy' | 'failed'
 
   useEffect(() => {
     getResults(id)
@@ -59,8 +54,29 @@ export default function Results() {
     }
   };
 
-  const checkpoints = data?.checkpoints || [];
-  const route = checkpoints.map((c) => [c.latitude, c.longitude]);
+  const me = data?.participants.find((row) => row.friendship_status === 'me');
+  const mine = me ? headline(data, me) : null;
+  const tone = `--pin-${data?.category}`;
+  const date = data?.started_at
+    ? new Date(data.started_at).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })
+    : '';
+
+  const openStory = async () => {
+    setStoryState('busy');
+    try {
+      setStory(await makeStoryImage({
+        route: data.my_track.length > 1 ? data.my_track : data.checkpoints.map((c) => [c.latitude, c.longitude]),
+        value: mine.format(mine.value),
+        caption: mine.caption,
+        title: data.title,
+        date,
+        tone,
+      }));
+      setStoryState('idle');
+    } catch {
+      setStoryState('failed');
+    }
+  };
 
   return (
     <div className={styles.screen}>
@@ -74,20 +90,33 @@ export default function Results() {
 
         {data && (
           <>
-            <p className="label">{t(CATEGORY[data.category] || 'Активність')}{data.started_at ? ` · ${new Date(data.started_at).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })}` : ''}</p>
+            <p className="label">{[t(CATEGORY_LABEL[data.category] || 'Активність'), date].filter(Boolean).join(' · ')}</p>
             <h1 className={`page-title ${styles.title}`}>{data.title}</h1>
 
-            {route.length > 1 && (
-              <div className={styles.map}>
-                <MapContainer bounds={route} boundsOptions={{ padding: [24, 24] }} zoomControl={false} attributionControl scrollWheelZoom={false} className={styles.mapInner}>
-                  <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} maxZoom={TILE_MAX_ZOOM} />
-                  <Polyline positions={route} pathOptions={{ className: 'map-route', weight: 4, dashArray: '1, 10', lineCap: 'round' }} />
-                  {checkpoints.map((c) => (
-                    <Marker key={c.id} position={[c.latitude, c.longitude]} icon={makeCheckpointIcon(c.order, false, true)} />
-                  ))}
-                </MapContainer>
-              </div>
+            {mine && (
+              <ResultHero
+                headline={mine}
+                place={me.place}
+                total={data.participants.length}
+                tone={tone}
+                celebrate={Boolean(state?.justFinished)}
+              />
             )}
+
+            <RouteMap
+              track={data.my_track}
+              checkpoints={data.checkpoints}
+              point={data.point}
+              category={data.category}
+              passedOrders={new Set((me?.splits || []).filter((s) => s.seconds != null).map((s) => s.order))}
+            />
+
+            {mine && (
+              <button type="button" className={styles.storyButton} onClick={openStory} disabled={storyState === 'busy'}>
+                {storyState === 'busy' ? t('Малюємо…') : t('Картинка для сторіс')}
+              </button>
+            )}
+            {storyState === 'failed' && <p className={styles.error} role="alert">{t('Не вдалося намалювати картинку.')}</p>}
 
             <ol className={styles.list}>
               {data.participants.map((row, i) => (
@@ -100,9 +129,7 @@ export default function Results() {
                     disabled={data.category !== 'cross'}
                   >
                     <span className={styles.place}>{MEDALS[i] || row.place}</span>
-                    <span className={styles.avatar}>
-                      {row.avatar ? <img src={row.avatar} alt="" /> : row.username.slice(0, 1).toUpperCase()}
-                    </span>
+                    <Avatar person={row} img={styles.avatar} fallback={styles.avatar} />
                     <span className={styles.name}>
                       {row.username}
                       {row.suspicious && <span className={styles.warn} title={t('Рухався(лась) надто швидко — схоже на транспорт')}> ⚠</span>}
@@ -144,6 +171,7 @@ export default function Results() {
           </>
         )}
       </main>
+      {story && <StoryDialog blob={story} onClose={() => setStory(null)} />}
     </div>
   );
 }

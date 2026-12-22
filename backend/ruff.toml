@@ -1,0 +1,8 @@
+line-length = 120
+extend-exclude = ["migrations"]
+
+[lint]
+# помилки, що ламають код, і типові пастки; стиль не нав'язуємо
+select = ["F", "E9", "B"]
+# «raise … from» у серіалізаторах DRF зайве, ValidationError і так іде клієнту
+ignore = ["B904", "B017"]

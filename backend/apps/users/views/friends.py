@@ -7,11 +7,13 @@ from rest_framework.views import APIView
 from ..models import Block, FriendRequest, User
 from ..notify import notify, refresh_count
 from ..serializers import FriendRequestSerializer, UserPublicSerializer
+from ..throttles import FriendRequestThrottle
 
 
 class SendFriendRequestView(APIView):
     """POST /api/users/<pk>/friend-request/ — надіслати запит у друзі."""
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [FriendRequestThrottle]
 
     def post(self, request, pk):
         if pk == request.user.pk:
@@ -20,7 +22,7 @@ class SendFriendRequestView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        target = get_object_or_404(User, pk=pk)
+        target = get_object_or_404(User, pk=pk, is_active=True)
 
         if Block.objects.filter(blocker=target, blocked=request.user).exists():
             return Response(
@@ -44,6 +46,9 @@ class SendFriendRequestView(APIView):
             request.user.friends.add(target)
             incoming.delete()
             FriendRequest.objects.filter(from_user=request.user, to_user=target).delete()
+            notify(target, 'Тепер ви друзі', f'{request.user.username} прийняв(ла) твій запит',
+                   url=f'/profile/{request.user.pk}')
+            refresh_count(request.user)
             return Response(
                 {'detail': 'Запит прийнято!', 'friendship_status': 'friends'},
                 status=status.HTTP_200_OK,

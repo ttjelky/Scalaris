@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import Avatar from '../../components/Avatar/Avatar';
 import { t } from '../../i18n';
 import styles from './ProfileAvatarSection.module.css';
 
@@ -7,27 +8,16 @@ export default function ProfileAvatarSection({
   isOwnProfile,
   editing,
   onStartEdit,
-  showAvatarImg,
-  displayAvatar,
-  onAvatarError,
+  avatar,
   onAvatarChange,
 }) {
   return (
     <div className={styles.avatarBlock}>
       <div className={styles.avatarWrap}>
-        {showAvatarImg ? (
-          <img
-            src={displayAvatar}
-            alt={profile.username}
-            className={styles.avatarImg}
-            onError={onAvatarError}
-          />
-        ) : (
-          <span className={styles.avatarFallback}>{profile.username?.slice(0, 1).toUpperCase()}</span>
-        )}
+        <Avatar person={{ ...profile, avatar }} img={styles.avatarImg} fallback={styles.avatarFallback} />
         {editing && (
           <label className={styles.avatarEditLabel}>
-            <input type="file" accept="image/*" onChange={onAvatarChange} hidden />
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onAvatarChange} hidden />
             {t('Змінити фото')}
           </label>
         )}
