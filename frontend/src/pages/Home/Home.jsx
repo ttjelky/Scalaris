@@ -252,6 +252,12 @@ export default function Home() {
   const shownZones = filters.zone ? zones.visibleZones : [];
 
   // Що видно, навіть коли шторку згорнуто
+  // що саме відкрито в шторці: змінилося — показуємо з початку
+  const sheetView = [
+    draft && `${draft.type}-${draft.step}`, picking && 'pick', finding && 'find',
+    selectedPlace?.id, selectedOpen?.id, selectedZone?.id,
+  ].filter(Boolean).join('|');
+
   let peek = null;
   if (canGoLive && !draft && !selectedOpen && !selectedPlace && !finding) {
     peek = (
@@ -350,6 +356,7 @@ export default function Home() {
         onOpenBack={closeSelection}
         nearbyCount={people.nearbyCount}
         happeningCount={visibleOpen.length + shownZones.length}
+        view={sheetView}
         peek={peek}
         filterLabel={people.filterLabel}
       >

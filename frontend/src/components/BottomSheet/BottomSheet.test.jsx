@@ -40,6 +40,16 @@ describe('BottomSheet', () => {
     expect(screen.getByText('5')).toBeInTheDocument()
   })
 
+  it('starts from the top when other content opens in it', () => {
+    const sheetRef = { current: null }
+    const { rerender, props } = renderSheet({ sheetRef, sheetState: 'expanded', view: 'pick' })
+    sheetRef.current.scrollTop = 200
+    rerender(<BottomSheet {...props} view="pick" nearbyCount={4} />)
+    expect(sheetRef.current.scrollTop).toBe(200)
+    rerender(<BottomSheet {...props} view="cross-0" />)
+    expect(sheetRef.current.scrollTop).toBe(0)
+  })
+
   it('renders the active-activity-being-created hero', () => {
     renderSheet({ hasActiveActivity: true, activeActivityLabel: 'Новий збір' })
     expect(screen.getByText('Новий збір')).toBeInTheDocument()

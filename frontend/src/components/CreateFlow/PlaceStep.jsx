@@ -1,5 +1,5 @@
 import { hasCheckpoints, placesForKind } from '../../lib/activities';
-import { randomHunt, usePlacesReady } from '../../lib/places';
+import { MEETING_GROUPS, randomHunt, usePlacesReady } from '../../lib/places';
 import { t } from '../../i18n';
 import form from '../../styles/sheetForm.module.css';
 import FieldError from '../ActivityForms/FieldError';
@@ -22,7 +22,8 @@ export default function PlaceStep({
   type, kind, points, names, position, radius, onRadius, onAdd, onPlaces, onRemove, onLocate, error,
 }) {
   const many = hasCheckpoints(type);
-  const suggested = type === 'hunt' ? HUNT_GROUPS : type === 'zone' ? ['sport', 'nature'] : placesForKind(kind);
+  const forKind = placesForKind(kind);
+  const suggested = { hunt: HUNT_GROUPS, zone: ['sport', 'nature'] }[type] || (forKind.length ? forKind : MEETING_GROUPS);
   const withPlaces = usePlacesReady();
   const from = position || points[0];
 

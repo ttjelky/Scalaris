@@ -12,7 +12,7 @@ Open the map, see who around you is up for something right now, and pick a real 
 
 [Case study](https://ttjelky.github.io/portfolio/en/work/scalaris/)
 
-<img src="screenshots/map.jpg" width="100%" alt="Map with people, activities and the Start button" />
+<img src="screenshots/map.jpg" width="100%" alt="Map with real places, people, activities and the Start button" />
 
 </div>
 
@@ -49,13 +49,15 @@ Open the map, see who around you is up for something right now, and pick a real 
 | <img src="screenshots/nearby.jpg" alt="Sheet with nearby activities, the Start button and a list of people" /> | <img src="screenshots/cross.jpg" alt="Placing the checkpoints of a run on the main map" /> |
 
 <p align="center">
-  <img src="screenshots/mobile-map.jpg" width="200" alt="Map on a phone" />
+  <img src="screenshots/mobile-map.jpg" width="160" alt="Map with real places on a phone" />
   &nbsp;
-  <img src="screenshots/mobile-zone.jpg" width="200" alt="Creating a game zone with a radius" />
+  <img src="screenshots/mobile-place.jpg" width="160" alt="A café card: start coffee, a hunt or a run right here" />
   &nbsp;
-  <img src="screenshots/mobile-quest.jpg" width="200" alt="Live quest screen with distance, rivals and time left" />
+  <img src="screenshots/mobile-hunt.jpg" width="160" alt="Live hunt screen with an arrow to the nearest place" />
   &nbsp;
-  <img src="screenshots/mobile-finish.jpg" width="200" alt="Finish screen with the result and the travelled route" />
+  <img src="screenshots/mobile-quest.jpg" width="160" alt="Live quest screen with distance, rivals and time left" />
+  &nbsp;
+  <img src="screenshots/mobile-finish.jpg" width="160" alt="Finish screen with the result and the travelled route" />
 </p>
 
 ---

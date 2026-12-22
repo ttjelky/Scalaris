@@ -36,16 +36,17 @@ export default function BottomSheet({
   onPointerCancel,
   onHeaderClick,
   onScrimClick,
+  view,
   peek,
   children,
   ...header
 }) {
   const isCollapsed = !isClosing && sheetState === 'collapsed';
 
-  // згорнули прокручену шторку — шапка має знову бути вгорі
+  // згорнули прокручену шторку або в ній інший вміст (view) — шапка має знову бути вгорі
   useEffect(() => {
-    if (isCollapsed && sheetRef?.current) sheetRef.current.scrollTop = 0;
-  }, [isCollapsed, sheetRef]);
+    if (sheetRef?.current) sheetRef.current.scrollTop = 0;
+  }, [isCollapsed, view, sheetRef]);
 
   const visibleRef = useRef(null);
   useEffect(() => {
