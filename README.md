@@ -6,7 +6,7 @@
 
 **A social map for spontaneous activities with people nearby.**
 
-Open the map, see who around you is up for something right now, and start a meetup, a run, a game zone or a quest in a minute — everyone joins in real time.
+Open the map, see who around you is up for something right now, and pick a real place and start a meetup, a run, a hunt or a quest in a minute — everyone joins in real time.
 
 🥉 **3rd place** at the final of the All-Ukrainian Team Programming Tournament 2026 (Star for Life Ukraine) — built in **5 days** at the tournament camp in the Carpathians.
 
@@ -19,18 +19,20 @@ Open the map, see who around you is up for something right now, and start a meet
 ## Features
 
 - **People nearby** — PostGIS finds users within 5 km; the map shows who is ready to join right now
-- **Four kinds of activity**
-  - *Gathering* — meet at a point on the map
+- **Real places on the map** — cafés, parks, pitches, museums and shops from OpenStreetMap: tap one to see what is happening there and start something right at it, or search the visible part of the map
+- **Things to do**
+  - *Meetup* — coffee, food, a walk, a ball game, a workout, board games, culture or just meeting
+  - *Hunt* — pick a few places, visit them in any order, first to visit them all wins
   - *Cross* — a running route built from checkpoints
-  - *Game zone* — an area with a geofence and a radius
   - *Quest* — whoever covers the most kilometres in the time limit wins
+- **Game zones** — a place where people play regularly, with a schedule, a chat and who is there now
 - **Vector map in brand colours** — MapLibre + OpenFreeMap, a distinct pin for every activity type, people glide between positions
 - **Start in seconds** — one *Start* button: place it on the main map, pick a time, pick people
-- **Live screen for runs and quests** — big digits, an arrow to the next checkpoint, vibration when it counts
+- **Live screen for runs, hunts and quests** — big digits, an arrow to the next checkpoint or the nearest place, vibration when it counts
 - **Finish** — animated result, the route you covered (stored for you only, never shown to others) and a picture for stories without the map or coordinates
 - **Custom clustering** — when avatars pile up they merge into counted clusters
 - **Real time** — invitations, positions and notifications over WebSockets (Django Channels + Redis)
-- **Server-side game logic** — arrival at a meetup, checkpoints passed in order and quest kilometres are all detected from location updates on the server (with GPS-jump protection), and timed activities end on their own
+- **Server-side game logic** — arrival at a meetup, checkpoints, hunt places and quest kilometres are all detected from location updates on the server (with GPS-jump protection), and timed activities end on their own
 - **Activity chat and invites** — participants chat in real time; the host can invite more people after the start
 - **Friends and privacy** — friend requests; strangers see an approximate position (~200 m) and only friends see your phone (configurable); hide from the map or disappear for a few hours; blocking cuts all ties; report users
 - **Account control** — change email and password (or set one after Discord sign-up), download your data, delete your account
@@ -181,7 +183,7 @@ Open **https://localhost:5174** in your browser.
 | `VITE_VECTOR_TILES` | no | OpenFreeMap | Vector map server in the OpenFreeMap layout; `off` — raster map only |
 | `VITE_MAP_TILES` | no | OpenStreetMap | Custom raster tile URL (`…/{z}/{x}/{y}.png`); turns the vector map off |
 | `VITE_MAP_TILES_FILTER` | no | — | `off` — disable the grey CSS filter (for tiles that are already monochrome) |
-| `VITE_OSRM_URL` | no | public OSRM demo | Walking-route server |
+| `VITE_OSRM_URL` | no | OpenStreetMap foot server | Walking-route server |
 
 ### Scheduled task
 

@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { hasCheckpoints } from '../../lib/activities';
 import useDialog from '../../hooks/useDialog';
 import useWakeLock from '../../hooks/useWakeLock';
 import { formatClock } from '../../utils/activity';
@@ -10,7 +11,7 @@ import QuestLive from './QuestLive';
 import styles from './LiveScreen.module.css';
 
 /**
- * Екран під час кросу чи квесту: на бігу видно лише головне — куди, скільки
+ * Екран під час кросу, квесту чи полювання: на бігу видно лише головне — куди, скільки
  * лишилось і час. Чат, учасники й решта дій — у шторці за кнопкою «Ще».
  */
 export default function LiveScreen({ activity, elapsed, me, position, onMap, onMore }) {
@@ -19,7 +20,7 @@ export default function LiveScreen({ activity, elapsed, me, position, onMap, onM
 
   const limit = activity.duration_seconds ? activity.duration_seconds * 1000 : null;
   const clock = formatClock(limit ? Math.max(0, limit - elapsed) : elapsed);
-  const Body = activity.category === 'cross' ? CrossLive : QuestLive;
+  const Body = hasCheckpoints(activity.category) ? CrossLive : QuestLive;
 
   return createPortal(
     <div

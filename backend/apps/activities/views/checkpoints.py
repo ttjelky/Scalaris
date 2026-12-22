@@ -7,7 +7,7 @@ from ..services import MANUAL_PASS_FRESHNESS_MIN, distance_m, next_checkpoint, p
 
 
 class CheckpointsMixin:
-    """Чекпоінти кросу: ручне зарахування і прогрес."""
+    """Чекпоінти кросу й полювання: ручне зарахування і прогрес."""
 
     @action(
         detail=True,
@@ -17,8 +17,8 @@ class CheckpointsMixin:
     )
     def pass_checkpoint(self, request, pk=None, checkpoint_id=None):
         """Ручне зарахування чекпоінту. Основний шлях — автоматично з оновлення
-        позиції (services.process_location). Тут ті самі правила: лише наступний
-        за порядком і лише якщо остання відома позиція — в його радіусі."""
+        позиції (services.process_location). Тут ті самі правила: у кросі лише
+        наступний за порядком і завжди лише якщо остання відома позиція — в його радіусі."""
         activity = self.get_object()
         checkpoint = activity.checkpoints.filter(pk=checkpoint_id).first()
         if checkpoint is None:
@@ -35,11 +35,12 @@ class CheckpointsMixin:
             return Response({'checkpoint_id': checkpoint.id, 'order': checkpoint.order, 'passed': True, 'created': False})
 
         if activity.live_status != Activity.LiveStatus.ACTIVE or activity.is_time_over():
-            return Response({'detail': 'Крос зараз не триває.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': 'Активність зараз не триває.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        expected = next_checkpoint(invitation)
-        if expected is None or expected.pk != checkpoint.pk:
-            return Response({'detail': 'Спершу пройди попередні чекпоїнти.'}, status=status.HTTP_400_BAD_REQUEST)
+        if activity.category == Activity.Category.CROSS:
+            expected = next_checkpoint(invitation)
+            if expected is None or expected.pk != checkpoint.pk:
+                return Response({'detail': 'Спершу пройди попередні чекпоїнти.'}, status=status.HTTP_400_BAD_REQUEST)
 
         location = Location.objects.filter(user=request.user).first()
         if location is None or not location.is_online(MANUAL_PASS_FRESHNESS_MIN) \

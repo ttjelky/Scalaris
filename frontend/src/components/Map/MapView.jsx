@@ -3,10 +3,12 @@ import { MapContainer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import styles from './MapView.module.css';
+import { PLACES_ZOOM } from '../../lib/places';
 import BaseMap from './BaseMap';
 import DraftLayer from './DraftLayer';
 import { ownIcon } from './icons';
 import { RecenterOnMove, ZoomWatcher } from './MapControls';
+import PlacesLayer from './PlacesLayer';
 import SmoothMarker from './SmoothMarker';
 import ZonesLayer from './ZonesLayer';
 import GatheringLayer from './GatheringLayer';
@@ -15,11 +17,12 @@ import ClusterLayer from './ClusterLayer';
 import ProfileMiniCard from './ProfileMiniCard';
 import OpenActivitiesLayer from './OpenActivitiesLayer';
 
-const INITIAL_ZOOM = 14;
+// з цього масштабу карта показує справжні місця
+const INITIAL_ZOOM = PLACES_ZOOM;
 // Below this zoom level, dots are packed close together and a nickname
 // per marker would just clutter the map — labels only kick in once
 // there's enough space between points to actually read them.
-const LABEL_ZOOM_THRESHOLD = 15;
+const LABEL_ZOOM_THRESHOLD = 16;
 
 // `ref` is forwarded straight onto react-leaflet's MapContainer, so callers
 // keep using it exactly as before (e.g. mapRef.current.setView(...)).
@@ -38,10 +41,12 @@ const LABEL_ZOOM_THRESHOLD = 15;
 //
 // `draft` (optional): активність, яку саме створюють, — див. DraftLayer.
 //
+// `places` (optional): групи справжніх місць, `selectedPlace` — обране, `onPlace` — дотик до місця.
+//
 // `onViewProfile` (optional): called with a person object when someone taps
 // "Перейти в профіль" on the mini profile card opened from a cluster popup.
 // Left to the caller since navigation (route, modal, etc.) is app-specific.
-const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, checkpoints, zones, onZoneClick, openActivities, onOpenActivityClick, draft, className, onViewProfile }, ref) {
+const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, checkpoints, zones, onZoneClick, openActivities, onOpenActivityClick, draft, places, selectedPlace, onPlace, className, onViewProfile }, ref) {
   const [zoom, setZoom] = useState(INITIAL_ZOOM);
   const showLabels = zoom >= LABEL_ZOOM_THRESHOLD;
   const acceptedIds = gathering?.acceptedIds || [];
@@ -61,9 +66,11 @@ const MapView = forwardRef(function MapView({ position, nearbyUsers, gathering, 
         zoomControl={false}
         className={className || styles.map}
       >
-        <BaseMap />
+        <BaseMap places={places} />
         <ZoomWatcher onZoomChange={setZoom} />
         <SmoothMarker position={position} icon={ownIcon} zIndexOffset={500} />
+
+        <PlacesLayer selected={selectedPlace} onSelect={onPlace} />
 
         <ZonesLayer zones={zones} onZoneClick={onZoneClick} />
 

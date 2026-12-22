@@ -43,7 +43,7 @@ describe('useOsrmRoute', () => {
 
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     const url = fetch.mock.calls[0][0]
-    expect(url).toContain('router.project-osrm.org/route/v1/foot/30.52,50.45;30.53,50.46')
+    expect(url).toContain('routing.openstreetmap.de/routed-foot/route/v1/foot/30.52,50.45;30.53,50.46')
   })
 
   it('returns null when OSRM responds without a route', async () => {

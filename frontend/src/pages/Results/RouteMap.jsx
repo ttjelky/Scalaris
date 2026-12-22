@@ -9,7 +9,7 @@ const WALKED_CASING = { weight: 11, lineCap: 'round', lineJoin: 'round' };
 const WALKED = { weight: 6, lineCap: 'round', lineJoin: 'round' };
 
 /** Пройдений шлях малюється на очах; без нього — маршрут кросу або точка збору. */
-export default function RouteMap({ track, checkpoints, point, category, passedOrders }) {
+export default function RouteMap({ track, checkpoints, point, category, kind, passedOrders }) {
   const planned = checkpoints.map((c) => [c.latitude, c.longitude]);
   const all = [...track, ...planned];
   const single = all.length < 2;
@@ -24,7 +24,8 @@ export default function RouteMap({ track, checkpoints, point, category, passedOr
         className={styles.mapInner}
       >
         <BaseMap />
-        {planned.length > 1 && <Polyline positions={planned} className="map-route" pathOptions={PLANNED} />}
+        {/* у полюванні порядку немає — лінія між місцями нічого не означала б */}
+        {category !== 'hunt' && planned.length > 1 && <Polyline positions={planned} className="map-route" pathOptions={PLANNED} />}
         {track.length > 1 && (
           <>
             <Polyline positions={track} className="map-track-casing" pathOptions={WALKED_CASING} />
@@ -41,10 +42,11 @@ export default function RouteMap({ track, checkpoints, point, category, passedOr
           <Marker
             key={c.id}
             position={[c.latitude, c.longitude]}
+            title={c.name || undefined}
             icon={makeCheckpointIcon(c.order, passedOrders.has(c.order), false)}
           />
         ))}
-        {category === 'gathering' && <Marker position={center} icon={makeActivityPin('gathering', { mine: true })} />}
+        {category === 'gathering' && <Marker position={center} icon={makeActivityPin('gathering', { kind, mine: true })} />}
       </MapContainer>
     </div>
   );

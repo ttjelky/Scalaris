@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import useHeading, { requestCompassPermission } from '../../hooks/useHeading';
 import useNextCheckpoint from '../../hooks/useNextCheckpoint';
+import { metersBetween } from '../../lib/geo';
+import { remainingCheckpoints } from '../../lib/participants';
 import { formatMeters } from '../../utils/activity';
 import { t } from '../../i18n';
 import { CheckIcon } from '../icons';
@@ -9,11 +11,19 @@ import styles from './LiveScreen.module.css';
 /** iPhone просить дозвіл на компас лише з дотику; решта вмикає його сама */
 const needsPermission = () => typeof window.DeviceOrientationEvent?.requestPermission === 'function';
 
-/** Крос: стрілка до наступного чекпоінту, відстань і пройдена частина маршруту. */
+const VISIBLE = 3;
+
+/**
+ * Крос: стрілка до наступного чекпоінту й пройдена частина маршруту.
+ * Полювання: стрілка до найближчого з іще не знайдених місць і решта — списком.
+ */
 export default function CrossLive({ activity, me, position }) {
   const [compassOn, setCompassOn] = useState(() => !needsPermission());
   const heading = useHeading(compassOn);
   const next = useNextCheckpoint(activity, me, position);
+
+  const isHunt = activity.category === 'hunt';
+  const rest = isHunt ? remainingCheckpoints(activity, me?.passed_checkpoints, position).slice(1, 1 + VISIBLE) : [];
 
   const total = activity.checkpoints?.length || 0;
   const passed = me?.passed_checkpoints?.length || 0;
@@ -30,7 +40,7 @@ export default function CrossLive({ activity, me, position }) {
       {finished ? (
         <div className={styles.center}>
           <span className={styles.done}><CheckIcon size={96} /></span>
-          <p className={styles.big}>{t('Фініш!')}</p>
+          <p className={styles.big}>{isHunt ? t('Усе знайдено!') : t('Фініш!')}</p>
           <p className={styles.sub}>{t('Чекаємо на інших учасників')}</p>
         </div>
       ) : (
@@ -47,7 +57,9 @@ export default function CrossLive({ activity, me, position }) {
           </div>
           <p className={styles.big}>{next.meters == null ? '—' : formatMeters(next.meters)}</p>
           <p className={styles.sub}>
-            {t('до чекпоінту {n} з {total}', { n: next.checkpoint?.order ?? 1, total })}
+            {next.checkpoint?.name || (isHunt
+              ? t('знайдено {n} з {total}', { n: passed, total })
+              : t('до чекпоінту {n} з {total}', { n: next.checkpoint?.order ?? 1, total }))}
           </p>
           {!compassOn ? (
             <button
@@ -59,6 +71,19 @@ export default function CrossLive({ activity, me, position }) {
             </button>
           ) : heading == null && <p className={styles.hint}>{t('Компаса немає: стрілка показує, якщо північ угорі')}</p>}
         </div>
+      )}
+
+      {rest.length > 0 && (
+        <ul className={styles.board} aria-label={t('Ще шукаємо')}>
+          {rest.map((cp) => (
+            <li key={cp.id} className={styles.boardRow}>
+              <span className={styles.boardName}>{cp.name || t('Точка {n}', { n: cp.order })}</span>
+              {position && (
+                <span className={styles.boardKm}>{formatMeters(metersBetween(position, [cp.latitude, cp.longitude]))}</span>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

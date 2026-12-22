@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import useDialog from '../../hooks/useDialog';
-import { DEFAULT_FILTERS } from '../../lib/mapFilters';
+import { DEFAULT_FILTERS, placeKey } from '../../lib/mapFilters';
+import { PLACE_GROUPS } from '../../lib/places';
 import { t } from '../../i18n';
 import ActivityGlyph from '../ActivityGlyph/ActivityGlyph';
 import styles from './MapFilters.module.css';
@@ -9,6 +10,7 @@ const LAYERS = [
   { id: 'gathering', label: 'Збори' },
   { id: 'cross', label: 'Кроси' },
   { id: 'quest', label: 'Квести' },
+  { id: 'hunt', label: 'Полювання' },
   { id: 'zone', label: 'Ігрові зони' },
 ];
 
@@ -94,6 +96,26 @@ export default function MapFilters({ filters, onChange, onClose, visibility, par
               {t(l.label)}
             </button>
           ))}
+        </div>
+
+        <p className={styles.label}>{t('Місця')}</p>
+        <div className={styles.chips}>
+          {PLACE_GROUPS.map((g) => {
+            const key = placeKey(g.id);
+            return (
+              <button
+                key={g.id}
+                type="button"
+                aria-pressed={filters[key]}
+                className={`${styles.chip} ${filters[key] ? styles.chipOn : ''}`}
+                style={{ '--tone': `var(--place-${g.id})` }}
+                onClick={() => set({ [key]: !filters[key] })}
+              >
+                <ActivityGlyph id={g.glyph} size={16} />
+                {t(g.label)}
+              </button>
+            );
+          })}
         </div>
 
         <div className={styles.actions}>

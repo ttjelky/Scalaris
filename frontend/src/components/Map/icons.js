@@ -1,6 +1,8 @@
 import L from 'leaflet';
+import { activityGlyph } from '../../lib/activities';
 import { glyphSvg } from '../../lib/activityGlyphs';
 import { personTone } from '../../lib/personTone';
+import { placeGroup } from '../../lib/places';
 import styles from './icons.module.css';
 
 function escapeHtml(value) {
@@ -59,16 +61,19 @@ const PIN_SHAPES = {
   zone: 'M23 2.5 41 12v20.5L29 40l-6 12-6-12-12-7.5V12z',
   // іскра
   quest: 'M23 2l5.6 4.8 7.3-.6 1.6 7.1 6 4.2-3 6.7 1.8 7.1-6.7 2.7L29 40l-6 12-6-12-6.6-6-6.7-2.7 1.8-7.1-3-6.7 6-4.2 1.6-7.1 7.3.6z',
+  // заокруглений ромб
+  hunt: 'M23 2.5c1.7 0 3.1.7 4.3 1.9l13.3 13.3a6 6 0 0 1 0 8.6L29 38l-6 14-6-14L5.4 26.3a6 6 0 0 1 0-8.6L18.7 4.4C19.9 3.2 21.3 2.5 23 2.5z',
 };
 
-export function makeActivityPin(category, { badge = '', mine = false, live = false, big = false } = {}) {
+/** kind — вид збору: форма й тон ті самі, малюнок свій */
+export function makeActivityPin(category, { kind = '', badge = '', mine = false, live = false, big = false } = {}) {
   const shape = PIN_SHAPES[category] || PIN_SHAPES.gathering;
   const classes = [styles.pin, mine && styles.pinMine, live && styles.pinLive, big && styles.pinBig].filter(Boolean).join(' ');
   return L.divIcon({
     className: 'leaflet-dot-icon',
     html: `<div class="${classes}" style="--tone: var(--pin-${escapeHtml(category)})">
              <svg class="${styles.pinShape}" viewBox="0 0 46 54" aria-hidden="true"><path d="${shape}"/></svg>
-             <span class="${styles.pinGlyph}">${glyphSvg(category, 20)}</span>
+             <span class="${styles.pinGlyph}">${glyphSvg(activityGlyph({ category, kind }), 20)}</span>
              ${badge ? `<span class="${styles.pinBadge}">${escapeHtml(badge)}</span>` : ''}
            </div>`,
     iconSize: [PIN_W, PIN_H],
@@ -78,6 +83,19 @@ export function makeActivityPin(category, { badge = '', mine = false, live = fal
 
 /** Точка мого поточного збору */
 export const gatheringIcon = makeActivityPin('gathering', { mine: true, live: true, big: true });
+
+/** Обране місце: крапля тону групи, щоб не сплутати з активністю */
+export function makePlacePin(group) {
+  return L.divIcon({
+    className: 'leaflet-dot-icon',
+    html: `<div class="${styles.pin} ${styles.pinBig} ${styles.pinMine}" style="--tone: var(--place-${escapeHtml(group)})">
+             <svg class="${styles.pinShape}" viewBox="0 0 46 54" aria-hidden="true"><path d="${PIN_SHAPES.gathering}"/></svg>
+             <span class="${styles.pinGlyph}">${glyphSvg(placeGroup(group).glyph, 20)}</span>
+           </div>`,
+    iconSize: [PIN_W, PIN_H],
+    iconAnchor: [PIN_W / 2, PIN_H - 2],
+  });
+}
 
 const CHECKPOINT_SIZE = 34;
 
@@ -92,6 +110,7 @@ export function makeCheckpointIcon(order, isCurrent, isPassed) {
 export function makeOpenActivityIcon(activity) {
   const taken = activity.max_participants - activity.spots_left;
   return makeActivityPin(activity.category, {
+    kind: activity.kind,
     badge: `${taken}/${activity.max_participants}`,
     mine: Boolean(activity.my_status) && activity.my_status !== 'declined',
     live: activity.live_status === 'active',

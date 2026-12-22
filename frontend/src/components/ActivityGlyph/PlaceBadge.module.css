@@ -1,0 +1,10 @@
+.badge {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: var(--tone);
+  color: var(--on-pastel);
+}

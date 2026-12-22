@@ -1,4 +1,3 @@
-import { CATEGORY_LABEL } from '../../lib/activityGlyphs';
 import { t } from '../../i18n';
 import form from '../../styles/sheetForm.module.css';
 import ParticipantPicker from '../ActivityForms/ParticipantPicker';
@@ -6,21 +5,21 @@ import FieldError from '../ActivityForms/FieldError';
 import styles from './CreateFlow.module.css';
 
 /** «Хто»: відкрита для всіх або за запрошенням; рідкісне — під «Додатково». */
-export default function WhoStep({ type, options, onChange, nearbyUsers, selected, onToggle, errors }) {
+export default function WhoStep({ type, label, placeName, options, onChange, nearbyUsers, selected, onToggle, errors }) {
   const set = (patch) => onChange({ ...options, ...patch });
 
   return (
     <>
       <div className={form.filterToggle} role="group" aria-label={t('Хто може прийти')}>
-        {[[false, 'За запрошенням'], [true, 'Відкрита для всіх']].map(([open, label]) => (
+        {[[false, 'За запрошенням'], [true, 'Відкрита для всіх']].map(([open, text]) => (
           <button
-            key={label}
+            key={text}
             type="button"
             className={`${form.filterBtn} ${options.isOpen === open ? form.filterBtnActive : ''}`}
             onClick={() => set({ isOpen: open })}
             aria-pressed={options.isOpen === open}
           >
-            {t(label)}
+            {t(text)}
           </button>
         ))}
       </div>
@@ -43,7 +42,7 @@ export default function WhoStep({ type, options, onChange, nearbyUsers, selected
               type="text"
               maxLength={120}
               value={options.title}
-              placeholder={t(CATEGORY_LABEL[type])}
+              placeholder={t(label)}
               onChange={(e) => set({ title: e.target.value })}
             />
             <FieldError>{errors.title}</FieldError>
@@ -56,7 +55,7 @@ export default function WhoStep({ type, options, onChange, nearbyUsers, selected
                 type="text"
                 maxLength={120}
                 value={options.placeName}
-                placeholder={t('Напр. біля входу в парк')}
+                placeholder={placeName || t('Напр. біля входу в парк')}
                 onChange={(e) => set({ placeName: e.target.value })}
               />
             </div>

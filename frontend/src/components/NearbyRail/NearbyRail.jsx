@@ -1,4 +1,5 @@
 import useJoinActivity from '../../hooks/useJoinActivity';
+import { activityGlyph } from '../../lib/activities';
 import { metersBetween } from '../../lib/geo';
 import { formatStart } from '../../lib/time';
 import { formatMeters } from '../../utils/activity';
@@ -16,10 +17,12 @@ function openCard(activity) {
   return {
     key: `open-${activity.id}`,
     type: activity.category,
+    glyph: activityGlyph(activity),
     title: activity.title,
     meters: activity.distance_m,
     facts: [
       upcoming ? formatStart(activity.scheduled_at) : null,
+      activity.place_name,
       going || full ? null : `${activity.spots_left} ${plural(activity.spots_left, SPOTS)}`,
     ],
     note: going ? t('Ти йдеш')
@@ -34,6 +37,7 @@ function zoneCard(zone, position) {
   return {
     key: `zone-${zone.id}`,
     type: 'zone',
+    glyph: 'zone',
     title: zone.title,
     meters: position ? metersBetween(position, [zone.latitude, zone.longitude]) : null,
     facts: [zone.present_count > 0 ? t('зараз тут {n}', { n: zone.present_count }) : zone.schedule],
@@ -63,7 +67,7 @@ export default function NearbyRail({ activities, zones, position, onOpen, onZone
             className={styles.main}
             onClick={() => (card.zone ? onZone(card.zone) : onOpen(card.activity))}
           >
-            <span className={styles.glyph}><ActivityGlyph id={card.type} size={20} /></span>
+            <span className={styles.glyph}><ActivityGlyph id={card.glyph} size={20} /></span>
             <span className={styles.text}>
               <span className={styles.title}>{card.title}</span>
               <span className={styles.facts}>

@@ -1,4 +1,5 @@
 import { participantStatus } from '../../utils/activity';
+import { hasCheckpoints } from '../../lib/activities';
 import { walkingMinutes } from '../../lib/time';
 import { t } from '../../i18n';
 import Avatar from '../Avatar/Avatar';
@@ -27,7 +28,7 @@ function ParticipantRow({ person, isUpcoming, checkpointsTotal }) {
 }
 
 export default function ParticipantsList({ participants, activity, isUpcoming, onInvite }) {
-  const checkpointsTotal = activity.category === 'cross' ? (activity.checkpoints || []).length : 0;
+  const checkpointsTotal = hasCheckpoints(activity.category) ? (activity.checkpoints || []).length : 0;
   return (
     <div className={styles.ongoingParticipantsList} role="tabpanel">
       {participants.length === 0 && (

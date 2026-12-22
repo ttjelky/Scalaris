@@ -1,10 +1,11 @@
 """Статистика для профілю: скільки разів виходив, кілометри, перемоги,
 досвід і рівень, серія тижнів поспіль і досягнення."""
+from collections import Counter
 from datetime import timedelta
 from math import floor, sqrt
 from zoneinfo import ZoneInfo
 
-from django.db.models import Count, Max, Q, Sum
+from django.db.models import Count, F, Max, Q, Sum
 from django.utils import timezone
 
 from .models import Activity, Invitation, Kudos
@@ -111,13 +112,16 @@ def user_stats(user):
         if mine > 0 and mine >= quest.best:
             quest_wins += 1
 
-    # крос пройдено: зараховані всі чекпоінти
-    crosses_finished = 0
-    for inv in Invitation.objects.filter(to_user=user, activity__category=Activity.Category.CROSS).annotate(
+    # крос чи полювання пройдено: зараховані всі чекпоінти
+    completed = Counter()
+    for inv in Invitation.objects.filter(
+        to_user=user, activity__category__in=Activity.CHECKPOINT_CATEGORIES,
+    ).annotate(
+        category=F('activity__category'),
         passed=Count('passed_checkpoints', distinct=True), total=Count('activity__checkpoints', distinct=True),
     ):
         if inv.total and inv.passed >= inv.total:
-            crosses_finished += 1
+            completed[inv.category] += 1
 
     finished_qs = _participated_finished(user)
     early = sum(1 for d in finished_qs.values_list('started_at', flat=True) if d.astimezone(KYIV).hour < 8)
@@ -128,7 +132,8 @@ def user_stats(user):
         'activities_joined': joined.count(),
         'activities_finished': finished_qs.count(),
         'gatherings_arrived': arrived,
-        'crosses_finished': crosses_finished,
+        'crosses_finished': completed[Activity.Category.CROSS],
+        'hunts_finished': completed[Activity.Category.HUNT],
         'quest_km': round(quest_km, 2),
         'quest_wins': quest_wins,
         'friends': user.friends.count(),
@@ -139,11 +144,11 @@ def user_stats(user):
         'streak_weeks': streak_weeks(user),
     }
 
-    # досвід: участь, прибуття, фініш кросу, кілометри, перемоги, подяки
+    # досвід: участь, прибуття, фініш кросу чи полювання, кілометри, перемоги, подяки
     xp = (
         stats['activities_finished'] * 50
         + stats['gatherings_arrived'] * 20
-        + stats['crosses_finished'] * 100
+        + (stats['crosses_finished'] + stats['hunts_finished']) * 100
         + int(stats['quest_km'] * 10)
         + stats['quest_wins'] * 30
         + kudos_received * 5

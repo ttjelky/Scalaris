@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { hasCheckpoints } from '../../lib/activities';
 import { withCreator } from '../../lib/participants';
 import { formatStart, untilStart } from '../../lib/time';
 import { formatDurationLong } from '../../utils/activity';
@@ -40,7 +41,7 @@ function Progress({ activity, elapsed, isUpcoming, me, position }) {
     );
   }
   if (activity.category === 'quest') return <QuestBoard activity={activity} elapsed={elapsed} />;
-  if (activity.category === 'cross') {
+  if (hasCheckpoints(activity.category)) {
     return <CrossProgress activity={activity} elapsed={elapsed} me={me} position={position} />;
   }
   return (

@@ -23,12 +23,24 @@
   --tone-cross: var(--sky);
   --tone-zone: var(--lilac);
   --tone-quest: var(--peach);
+  --tone-hunt: var(--pink);
 
   /* Ті самі тони, але насичені — для маркерів: пастель на карті губиться */
   --pin-gathering: #c6f135;
   --pin-cross: #6fd3f7;
   --pin-zone: #a9a4f2;
   --pin-quest: #ffb35c;
+  --pin-hunt: #ff9db8;
+
+  /* Групи місць: у списках і на картці — ті самі тони, що на карті (lib/mapStyle.js) */
+  --place-cafe: #f2c08a;
+  --place-food: #f3aa9b;
+  --place-nature: #b5d97a;
+  --place-sport: #a5d8c0;
+  --place-culture: #c3bff0;
+  --place-transit: #a4d9ee;
+  --place-shop: #d3d4d8;
+  --place-point: #e3f5a6;
 
   /* Аватари без фото: колір за номером людини (lib/personTone.js) */
   --person-1: #f4c1cf;

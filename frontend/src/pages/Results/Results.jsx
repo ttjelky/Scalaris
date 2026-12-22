@@ -4,7 +4,7 @@ import { getResults, giveKudos } from '../../api/activities';
 import { sendFriendRequest } from '../../api/friends';
 import Avatar from '../../components/Avatar/Avatar';
 import PageTopbar from '../../components/PageTopbar/PageTopbar';
-import { CATEGORY_LABEL } from '../../lib/activityGlyphs';
+import { activityLabel, hasCheckpoints } from '../../lib/activities';
 import { headline, metric } from '../../lib/results';
 import { makeStoryImage } from '../../lib/storyImage';
 import { formatClock } from '../../utils/activity';
@@ -61,11 +61,16 @@ export default function Results() {
     ? new Date(data.started_at).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })
     : '';
 
+  const checkpointName = (order) => data.checkpoints.find((c) => c.order === order)?.name
+    || t('Чекпоінт {n}', { n: order });
+
   const openStory = async () => {
     setStoryState('busy');
     try {
       setStory(await makeStoryImage({
-        route: data.my_track.length > 1 ? data.my_track : data.checkpoints.map((c) => [c.latitude, c.longitude]),
+        route: data.my_track.length > 1 || data.category === 'hunt'
+          ? data.my_track
+          : data.checkpoints.map((c) => [c.latitude, c.longitude]),
         value: mine.format(mine.value),
         caption: mine.caption,
         title: data.title,
@@ -90,7 +95,7 @@ export default function Results() {
 
         {data && (
           <>
-            <p className="label">{[t(CATEGORY_LABEL[data.category] || 'Активність'), date].filter(Boolean).join(' · ')}</p>
+            <p className="label">{[t(activityLabel(data)), date].filter(Boolean).join(' · ')}</p>
             <h1 className={`page-title ${styles.title}`}>{data.title}</h1>
 
             {mine && (
@@ -108,6 +113,7 @@ export default function Results() {
               checkpoints={data.checkpoints}
               point={data.point}
               category={data.category}
+              kind={data.kind}
               passedOrders={new Set((me?.splits || []).filter((s) => s.seconds != null).map((s) => s.order))}
             />
 
@@ -126,7 +132,7 @@ export default function Results() {
                     className={styles.rowMain}
                     onClick={() => setOpen(open === row.id ? null : row.id)}
                     aria-expanded={open === row.id}
-                    disabled={data.category !== 'cross'}
+                    disabled={!hasCheckpoints(data.category)}
                   >
                     <span className={styles.place}>{MEDALS[i] || row.place}</span>
                     <Avatar person={row} img={styles.avatar} fallback={styles.avatar} />
@@ -142,7 +148,7 @@ export default function Results() {
                     <div className={styles.splits}>
                       {row.splits.map((s) => (
                         <span key={s.order} className={styles.split}>
-                          {t('Чекпоінт {n}', { n: s.order })}: {s.seconds != null ? formatClock(s.seconds * 1000) : '—'}
+                          {checkpointName(s.order)}: {s.seconds != null ? formatClock(s.seconds * 1000) : '—'}
                         </span>
                       ))}
                     </div>

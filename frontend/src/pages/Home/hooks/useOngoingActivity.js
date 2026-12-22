@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../../../api/axios';
 import useActivitySocket from '../../../hooks/useActivitySocket';
 import useElapsedTime from '../../../hooks/useElapsedTime';
+import { hasCheckpoints } from '../../../lib/activities';
 import { metersBetween } from '../../../lib/geo';
+import { nextCheckpoint } from '../../../lib/participants';
 import { formatMeters } from '../../../utils/activity';
 import { t } from '../../../i18n';
 
@@ -113,9 +115,15 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
   }, [wsCancelled]);
 
   const ongoingDistanceLabel = useMemo(() => {
-    if (!position || !ongoingActivity?.latitude || !ongoingActivity?.longitude) return null;
-    return formatMeters(metersBetween(position, [ongoingActivity.latitude, ongoingActivity.longitude]));
-  }, [position, ongoingActivity]);
+    if (!position || !ongoingActivity) return null;
+    // у кросі й полюванні йдемо до наступного чекпоінту, а не до точки старту
+    const mine = (ongoingActivity.participants || []).find((p) => p.id === user?.id);
+    const target = hasCheckpoints(ongoingActivity.category)
+      ? nextCheckpoint(ongoingActivity, mine?.passed_checkpoints, position)
+      : ongoingActivity;
+    if (!target?.latitude || !target?.longitude) return null;
+    return formatMeters(metersBetween(position, [target.latitude, target.longitude]));
+  }, [position, ongoingActivity, user?.id]);
 
   const ongoingParticipantsCount = useMemo(
     // організатор теж учасник — так само, як у списку на панелі
@@ -134,6 +142,7 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
       point: [ongoingActivity.latitude, ongoingActivity.longitude],
       title: ongoingActivity.title,
       category: ongoingActivity.category,
+      kind: ongoingActivity.kind,
       description: ongoingActivity.description,
       radius: ongoingActivity.geofence_radius_m,
       creator: ongoingActivity.creator,
@@ -145,13 +154,13 @@ export default function useOngoingActivity({ user, position, setSheetState, setH
   }, [ongoingActivity]);
 
   const checkpointsMapData = useMemo(() => {
-    if (!ongoingActivity || ongoingActivity.category !== 'cross') return null;
+    if (!ongoingActivity || !hasCheckpoints(ongoingActivity.category)) return null;
     const cps = ongoingActivity.checkpoints || [];
     if (cps.length === 0) return null;
 
     const me = (ongoingActivity.participants || []).find((p) => p.id === user?.id);
     const myPassed = me?.passed_checkpoints || [];
-    const current = cps.find((cp) => !myPassed.includes(cp.id)) || null;
+    const current = nextCheckpoint(ongoingActivity, myPassed, position);
 
     return {
       items: cps,

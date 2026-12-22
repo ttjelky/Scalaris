@@ -20,7 +20,7 @@ class OpenActivitySerializer(serializers.ModelSerializer):
     class Meta:
         model = Activity
         fields = [
-            'id', 'title', 'description', 'category', 'place_name', 'latitude', 'longitude',
+            'id', 'title', 'description', 'category', 'kind', 'place_name', 'latitude', 'longitude',
             'scheduled_at', 'started_at', 'live_status', 'duration_seconds', 'requires_approval',
             'max_participants', 'participants_count', 'spots_left', 'distance_m', 'my_status', 'creator',
         ]
@@ -64,7 +64,7 @@ class ActivityHistorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Activity
         fields = [
-            'id', 'title', 'category', 'live_status', 'started_at', 'completed_at',
+            'id', 'title', 'category', 'kind', 'live_status', 'started_at', 'completed_at',
             'duration_seconds', 'creator', 'participants_count', 'my_result',
         ]
 
@@ -85,7 +85,7 @@ class ActivityHistorySerializer(serializers.ModelSerializer):
             )
             result['distance_km'] = round(inv.distance_m / 1000, 2)
             result['place'] = ranking.index(user.pk) + 1 if user.pk in ranking else None
-        if obj.category == Activity.Category.CROSS:
+        if obj.category in Activity.CHECKPOINT_CATEGORIES:
             result['checkpoints_passed'] = inv.passed_checkpoints.count()
             result['checkpoints_total'] = obj.checkpoints.count()
         return result

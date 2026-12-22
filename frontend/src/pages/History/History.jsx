@@ -2,15 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import PageTopbar from '../../components/PageTopbar/PageTopbar';
+import { activityLabel, hasCheckpoints } from '../../lib/activities';
 import { formatDurationLong } from '../../utils/activity';
 import { locale, plural, t } from '../../i18n';
 import styles from './History.module.css';
-
-const CATEGORY = {
-  gathering: { label: 'Збір', tone: 'var(--tone-gathering)' },
-  cross: { label: 'Крос', tone: 'var(--tone-cross)' },
-  quest: { label: 'Квест', tone: 'var(--tone-quest)' },
-};
 
 function resultLine(item) {
   const r = item.my_result;
@@ -20,7 +15,8 @@ function resultLine(item) {
       ? t('{km} км · {place} місце', { km: r.distance_km.toFixed(2), place: r.place })
       : t('{km} км', { km: r.distance_km.toFixed(2) });
   }
-  if (item.category === 'cross' && r.checkpoints_total) {
+  if (hasCheckpoints(item.category) && r.checkpoints_total) {
+    if (item.category === 'hunt') return t('Знайдено {n} з {total}', { n: r.checkpoints_passed, total: r.checkpoints_total });
     return t('Чекпоінти: {a} з {b}', { a: r.checkpoints_passed, b: r.checkpoints_total });
   }
   if (r.status === 'arrived') return t('Ти дійшов(ла)');
@@ -83,21 +79,21 @@ export default function History() {
         {items.length > 0 && (
           <ol className={styles.list}>
             {items.map((item) => {
-              const cat = CATEGORY[item.category] || { label: item.category, tone: 'var(--control)' };
+              const label = t(activityLabel(item));
               const date = new Date(item.started_at);
               return (
                 <li key={item.id}>
                   <Link to={`/results/${item.id}`} className={styles.item}>
-                  <span className={styles.tone} style={{ '--tone': cat.tone }} aria-hidden="true" />
+                  <span className={styles.tone} style={{ '--tone': `var(--tone-${item.category})` }} aria-hidden="true" />
                   <div className={styles.body}>
                     <div className={styles.head}>
-                      <span className={styles.name}>{item.title || t(cat.label)}</span>
+                      <span className={styles.name}>{item.title || label}</span>
                       <span className={styles.date}>
                         {date.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}
                       </span>
                     </div>
                     <span className={styles.meta}>
-                      {t(cat.label)} · {item.creator.username}
+                      {label} · {item.creator.username}
                       {' · '}
                       {item.participants_count} {plural(item.participants_count, ['учасник', 'учасники', 'учасників'])}
                       {item.duration_seconds ? ` · ${formatDurationLong(item.duration_seconds * 1000)}` : ''}

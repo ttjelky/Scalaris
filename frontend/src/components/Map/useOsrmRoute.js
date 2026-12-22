@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
-// Публічний сервер OSRM — лише для невеликого навантаження; свій: VITE_OSRM_URL
-const OSRM_URL = (import.meta.env?.VITE_OSRM_URL || 'https://router.project-osrm.org').replace(/\/+$/, '');
+// Публічний пішохідний сервер OpenStreetMap — лише для невеликого навантаження; свій: VITE_OSRM_URL.
+// Демо-сервер router.project-osrm.org не годиться: профіль foot він ігнорує й веде автомобільними дорогами.
+const OSRM_URL = (import.meta.env?.VITE_OSRM_URL || 'https://routing.openstreetmap.de/routed-foot').replace(/\/+$/, '');
 
 // ~11 м: дрібне тремтіння GPS не має щоразу запитувати маршрут заново
 const round = (n) => Number(n.toFixed(4));

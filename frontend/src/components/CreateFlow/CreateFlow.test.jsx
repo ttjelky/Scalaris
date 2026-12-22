@@ -13,10 +13,10 @@ const BOB = { id: 7, username: 'bob' }
 // доступ до чернетки з тестів: точки ставить карта, якої тут немає
 const probe = {}
 
-function Harness({ type, open, position = ME, onCreated }) {
+function Harness({ type, open, kind, place, position = ME, onCreated }) {
   const flow = useCreateFlow(position)
   useEffect(() => { probe.flow = flow })
-  if (!flow.draft) return <button onClick={() => flow.start(type, { open })}>start</button>
+  if (!flow.draft) return <button onClick={() => flow.start(type, { open, kind, place })}>start</button>
   return (
     <CreateFlow draft={flow.draft} flow={flow} position={position} nearbyUsers={[BOB]} onLocate={() => {}} onCreated={onCreated} />
   )
@@ -66,11 +66,50 @@ describe('CreateFlow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Створити крос' }))
     await waitFor(() => expect(api.post).toHaveBeenCalled())
     expect(body().checkpoints_data).toEqual([
-      { latitude: 50.1, longitude: 30.1, radius_m: 30, order: 1 },
-      { latitude: 50.2, longitude: 30.2, radius_m: 30, order: 2 },
+      { latitude: 50.1, longitude: 30.1, radius_m: 30, order: 1, name: '' },
+      { latitude: 50.2, longitude: 30.2, radius_m: 30, order: 2, name: '' },
     ])
     expect(body()).not.toHaveProperty('duration_seconds')
     expect(body().latitude).toBe(50.1)
+  })
+
+  it('starts at the chosen real place and keeps its name', async () => {
+    begin({ type: 'gathering', open: true, kind: 'coffee', place: { name: 'Кав’ярня Пінка', point: [50.4, 30.4] } })
+    next()
+    next()
+    fireEvent.click(screen.getByRole('button', { name: 'Зібратися' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(body()).toMatchObject({
+      category: 'gathering', kind: 'coffee', title: 'Кава', place_name: 'Кав’ярня Пінка', latitude: 50.4, longitude: 30.4,
+    })
+  })
+
+  it('forgets the place name once the pin is dragged away', () => {
+    begin({ type: 'gathering', place: { name: 'Парк', point: [50.4, 30.4] } })
+    expect(screen.getByText('Парк')).toBeInTheDocument()
+    act(() => probe.flow.movePoint(0, [50.41, 30.41]))
+    expect(screen.queryByText('Парк')).not.toBeInTheDocument()
+  })
+
+  it('sends hunt places with names and a wider radius, without duplicates', async () => {
+    begin({ type: 'hunt', open: true })
+    next()
+    expect(screen.getByText('Обери щонайменше два місця.')).toBeInTheDocument()
+    act(() => {
+      probe.flow.addPoint([50.1, 30.1], 'Музей')
+      probe.flow.addPoint([50.2, 30.2])
+      probe.flow.addPoint([50.1, 30.1], 'Музей')
+    })
+    next()
+    next()
+    fireEvent.click(screen.getByRole('button', { name: 'Почати полювання' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(body()).toMatchObject({ category: 'hunt', duration_seconds: 3600 })
+    expect(body()).not.toHaveProperty('kind')
+    expect(body().checkpoints_data).toEqual([
+      { latitude: 50.1, longitude: 30.1, radius_m: 60, order: 1, name: 'Музей' },
+      { latitude: 50.2, longitude: 30.2, radius_m: 30, order: 2, name: '' },
+    ])
   })
 
   it('asks for a participant unless the activity is open to everyone', async () => {

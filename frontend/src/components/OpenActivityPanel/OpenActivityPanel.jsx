@@ -2,7 +2,7 @@ import { useState } from 'react';
 import useJoinActivity from '../../hooks/useJoinActivity';
 import WeatherChip from '../WeatherChip/WeatherChip';
 import { formatDurationLong, formatMeters } from '../../utils/activity';
-import { CATEGORY_LABEL } from '../../lib/activityGlyphs';
+import { activityLabel } from '../../lib/activities';
 import { formatStart, walkingMinutes } from '../../lib/time';
 import { t } from '../../i18n';
 import styles from '../BottomSheet/BottomSheet.module.css';
@@ -38,7 +38,7 @@ export default function OpenActivityPanel({ activity, canJoin, onJoined, onReque
       <div className={styles.factList}>
         <div className={styles.zoneInfoRow}>
           <span className={styles.zoneInfoLabel}>{t('Що')}</span>
-          <span className={styles.zoneInfoValue}>{t(CATEGORY_LABEL[activity.category] || 'Активність')}</span>
+          <span className={styles.zoneInfoValue}>{t(activityLabel(activity))}</span>
         </div>
         <div className={styles.zoneInfoRow}>
           <span className={styles.zoneInfoLabel}>{t('Коли')}</span>

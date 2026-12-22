@@ -14,12 +14,16 @@ import useConfirm from '../../hooks/useConfirm';
 import useToast from '../../hooks/useToast';
 import useZoneSocket from '../../hooks/useZoneSocket';
 import { t } from '../../i18n';
-import { CATEGORY_LABEL } from '../../lib/activityGlyphs';
-import { activeFilterCount } from '../../lib/mapFilters';
+import { activityLabel } from '../../lib/activities';
+import { metersBetween } from '../../lib/geo';
+import { activeFilterCount, shownPlaces } from '../../lib/mapFilters';
 import { centerAbove } from '../../lib/mapView';
 import { shouldShowOnboarding } from '../../lib/onboarding';
 import { hasLiveScreen, withCreator } from '../../lib/participants';
+import { MEETING_GROUPS } from '../../lib/places';
 import { shareLink } from '../../lib/share';
+import { walkingMinutes } from '../../lib/time';
+import { formatMeters } from '../../utils/activity';
 import styles from './Home.module.css';
 import HomeSheetContent from './HomeSheetContent';
 import useBottomSheetDrag from './hooks/useBottomSheetDrag';
@@ -39,10 +43,14 @@ const CREATED_TOAST = {
   cross: 'Крос створено — на старт!',
   zone: 'Ігрову зону додано на карту',
   quest: 'Квест почався — рахуємо кілометри',
+  hunt: 'Полювання почалося — шукай місця',
 };
 
 // приблизна висота шторки на кроці «Де» — щоб мітка була над нею
-const FORM_HEIGHT = 260;
+const FORM_HEIGHT = 340;
+const PLACE_HEIGHT = 420;
+// обираючи точку, маємо бачити окремі будинки й назви
+const PLACE_ZOOM = 16;
 const STEP_LABEL = { place: 'Де', when: 'Коли', who: 'З ким', about: 'Про зону' };
 
 /** Головна: карта, шторка знизу і все, що між ними. */
@@ -65,6 +73,9 @@ export default function Home() {
   const [minimizedId, setMinimizedId] = useState(null);
   // відкрита активність, обрана на карті
   const [selectedOpen, setSelectedOpen] = useState(null);
+  // справжнє місце, обране на карті чи в пошуку
+  const [selectedPlace, setSelectedPlace] = useState(null);
+  const [isFinding, setIsFinding] = useState(false);
 
   usePendingJoin();
   const visibility = useVisibility(showToast);
@@ -96,7 +107,11 @@ export default function Home() {
     passed: me?.passed_checkpoints?.length || 0,
     total: ongoingActivity?.checkpoints?.length || 0,
     onPass: ({ passed, finished }) => {
-      showToast(finished ? t('Фініш! Ти пройшов(ла) всі чекпоінти 🎉') : t('Чекпоінт {n} пройдено', { n: passed }));
+      if (ongoingActivity?.category === 'hunt') {
+        showToast(finished ? t('Усі місця знайдено 🎉') : t('Місце знайдено — уже {n}', { n: passed }));
+      } else {
+        showToast(finished ? t('Фініш! Ти пройшов(ла) всі чекпоінти 🎉') : t('Чекпоінт {n} пройдено', { n: passed }));
+      }
     },
   });
 
@@ -134,16 +149,21 @@ export default function Home() {
 
   // ---------- Шторка: у ній завжди щось одне ----------
   const picking = isPicking && sheetState === 'expanded' && !hasActivity;
+  const finding = isFinding && sheetState === 'expanded';
 
-  const openInSheet = ({ open = null, pick = false }) => {
+  const openInSheet = ({ open = null, pick = false, place = null, find = false }) => {
     setSelectedZone(null);
     setSelectedOpen(open);
     setIsPicking(pick);
+    setSelectedPlace(place);
+    setIsFinding(find);
     setSheetState('expanded');
   };
 
   const closeSelection = () => {
     setIsPicking(false);
+    setIsFinding(false);
+    setSelectedPlace(null);
     setSelectedOpen(null);
     setSelectedZone(null);
     setSheetState('collapsed');
@@ -153,14 +173,22 @@ export default function Home() {
     if (hasActivity) return;
     openInSheet({});
     flow.start(type, options);
-    centerAbove(mapRef.current, position, FORM_HEIGHT);
+    centerAbove(mapRef.current, options?.place?.point || position, FORM_HEIGHT, PLACE_ZOOM);
   };
+
+  const openPlace = (place) => {
+    openInSheet({ place });
+    centerAbove(mapRef.current, place.point, PLACE_HEIGHT);
+  };
+  const placeMeters = selectedPlace && position ? metersBetween(position, selectedPlace.point) : null;
 
   const recenter = () => centerAbove(mapRef.current, position, sheet.sheetRef.current?.offsetHeight);
 
   const openZone = (zone) => {
     setSelectedOpen(null);
     setIsPicking(false);
+    setIsFinding(false);
+    setSelectedPlace(null);
     zones.handleZoneClick(zone);
   };
 
@@ -220,17 +248,18 @@ export default function Home() {
     action: () => zones.handleDeleteZone(selectedZone),
   });
 
+  const places = useMemo(() => shownPlaces(filters), [filters]);
   const shownZones = filters.zone ? zones.visibleZones : [];
 
   // Що видно, навіть коли шторку згорнуто
   let peek = null;
-  if (canGoLive && !draft && !selectedOpen) {
+  if (canGoLive && !draft && !selectedOpen && !selectedPlace && !finding) {
     peek = (
       <button type="button" className={sheetStyles.liveBtn} onClick={() => setMinimizedId(null)}>
         {t('На весь екран')}
       </button>
     );
-  } else if (!hasActivity && !draft && !picking && !selectedOpen && !selectedZone) {
+  } else if (!hasActivity && !draft && !picking && !finding && !selectedOpen && !selectedZone && !selectedPlace) {
     peek = (
       <>
         <NearbyRail
@@ -259,6 +288,7 @@ export default function Home() {
           position,
           filtersActive: activeFilterCount(filters) + (visibility.visible ? 0 : 1),
           onRecenter: recenter,
+          onFindPlace: draft ? null : () => openInSheet({ find: true }),
           onOpenFilters: () => setShowFilters(true),
         }}
       />
@@ -270,6 +300,9 @@ export default function Home() {
         error={geo.error}
         nearbyUsers={people.nearbyUsersFiltered}
         draft={flow.mapDraft}
+        places={places}
+        selectedPlace={draft ? null : selectedPlace}
+        onPlace={draft ? null : openPlace}
         zones={shownZones}
         openActivities={visibleOpen}
         // поки ставлять точку, чужі маркери не перехоплюють дотик
@@ -292,7 +325,7 @@ export default function Home() {
         onHeaderClick={sheet.handleHeaderClick}
         onScrimClick={() => setSheetState('collapsed')}
         hasActiveActivity={Boolean(draft)}
-        activeActivityLabel={draft ? t(CATEGORY_LABEL[draft.type]) : ''}
+        activeActivityLabel={draft ? t(activityLabel({ category: draft.type, kind: draft.kind })) : ''}
         activeActivityStep={draft ? t(STEP_LABEL[STEPS[draft.type][draft.step]]) : ''}
         onFormBack={draft?.step > 0 ? () => flow.goTo(draft.step - 1) : null}
         onFormClose={sheet.closeForm}
@@ -305,6 +338,14 @@ export default function Home() {
         selectedZone={selectedZone}
         zoneParticipantsCount={zones.zoneParticipantsCount}
         onZoneBack={closeSelection}
+        isFinding={finding}
+        selectedPlace={selectedPlace}
+        placeSub={selectedPlace && [
+          selectedPlace.name && t(selectedPlace.type),
+          placeMeters != null && formatMeters(placeMeters),
+          placeMeters != null && t('~{n} хв пішки', { n: walkingMinutes(placeMeters) }),
+        ].filter(Boolean).join(' · ')}
+        onPlaceBack={closeSelection}
         selectedOpen={selectedOpen}
         onOpenBack={closeSelection}
         nearbyCount={people.nearbyCount}
@@ -317,7 +358,17 @@ export default function Home() {
             flow.movePoint(0, position);
             centerAbove(mapRef.current, position, FORM_HEIGHT);
           }, onCreated: handleCreated }}
-          onPick={picking ? (type) => startCreating(type) : null}
+          onPick={picking ? (type, kind) => startCreating(type, { kind }) : null}
+          onFindPlace={() => openInSheet({ find: true })}
+          searchProps={finding ? { from: position, groups: MEETING_GROUPS, chips: true, onSelect: openPlace } : null}
+          placeProps={selectedPlace ? {
+            place: selectedPlace,
+            activities: visibleOpen,
+            zones: shownZones,
+            onOpen: (activity) => openInSheet({ open: activity }),
+            onZone: openZone,
+            onStart: hasActivity ? null : (type, kind) => startCreating(type, { kind, place: selectedPlace }),
+          } : null}
           selectedOpen={selectedOpen}
           openProps={{ canJoin: !hasActivity, onJoined: handleJoined, onRequested: handleRequested }}
           ongoingActivity={ongoingActivity}

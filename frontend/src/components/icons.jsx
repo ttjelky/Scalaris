@@ -259,3 +259,21 @@ export function CheckIcon({ size = 20 }) {
     </Svg>
   );
 }
+
+export function SearchIcon({ size = 18 }) {
+  return (
+    <Svg size={size}>
+      <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="2" />
+      <path d="M16 16L20.5 20.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+export function PinIcon({ size = 18 }) {
+  return (
+    <Svg size={size}>
+      <path d="M12 21.5C8.5 17.5 5 14 5 10a7 7 0 0 1 14 0c0 4-3.5 7.5-7 11.5z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx="12" cy="10" r="2.5" stroke="currentColor" strokeWidth="2" />
+    </Svg>
+  );
+}

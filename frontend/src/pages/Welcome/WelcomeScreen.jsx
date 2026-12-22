@@ -15,9 +15,9 @@ const DEFAULT_SLIDES = [slide1, slide2, slide3, slide4];
 
 // Що можна робити в Scalaris — пастельні пігулки тих самих тонів, що й на карті
 const ACTIVITIES = [
-  { id: 'gathering', label: t('Збір') },
+  { id: 'gathering', label: t('Зустрітися') },
+  { id: 'hunt', label: t('Полювання') },
   { id: 'cross', label: t('Крос') },
-  { id: 'zone', label: t('Ігрова зона') },
   { id: 'quest', label: t('Квест') },
 ];
 

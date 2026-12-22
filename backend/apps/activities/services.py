@@ -200,6 +200,17 @@ def cancel_activity(activity):
     return True
 
 
+def reached_checkpoint(invitation, point):
+    """Чекпоінт, який можна зарахувати в цій точці, або None. У кросі це лише
+    наступний за порядком, у полюванні — найближчий з іще не знайдених."""
+    if invitation.activity.category == Activity.Category.HUNT:
+        candidates = invitation.activity.checkpoints.exclude(passes__invitation=invitation)
+    else:
+        candidates = filter(None, [next_checkpoint(invitation)])
+    within = [cp for cp in candidates if distance_m(point, cp.point) <= cp.radius_m]
+    return min(within, key=lambda cp: distance_m(point, cp.point), default=None)
+
+
 def pass_checkpoint(invitation, checkpoint, now=None):
     """Зарахувати чекпоінт (порядок і відстань перевіряє той, хто викликає).
     Повертає (зараховано щойно, це був фініш)."""
@@ -262,15 +273,15 @@ def process_location(user, point, previous_point=None, previous_at=None, now=Non
                 invitation.mark_arrived()
                 events.append(('arrived', activity.pk))
 
-        elif activity.category == Activity.Category.CROSS:
+        elif activity.category in Activity.CHECKPOINT_CATEGORIES:
             if too_fast and not invitation.suspicious:
                 Invitation.objects.filter(pk=invitation.pk).update(suspicious=True)
                 invitation.suspicious = True
                 events.append(('suspicious', activity.pk))
             if invitation.finished_at is None:
                 record_track(invitation, point)
-            checkpoint = next_checkpoint(invitation)
-            if checkpoint and distance_m(point, checkpoint.point) <= checkpoint.radius_m:
+            checkpoint = reached_checkpoint(invitation, point)
+            if checkpoint:
                 created, finished = pass_checkpoint(invitation, checkpoint, now)
                 if created:
                     events.append(('checkpoint', checkpoint.pk))
@@ -344,7 +355,7 @@ def _update_zone_presence(user, point):
 
 
 def next_checkpoint(invitation):
-    """Перший непройдений чекпоінт кросу — лише його можна зарахувати."""
+    """Перший непройдений за порядком чекпоінт; None — пройдено всі."""
     passed = invitation.passed_checkpoints.values_list('checkpoint_id', flat=True)
     return (
         Checkpoint.objects.filter(activity_id=invitation.activity_id)

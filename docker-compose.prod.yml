@@ -45,7 +45,7 @@ services:
       DOMAIN: ${DOMAIN}
       CSP_VECTOR_TILES: ${CSP_VECTOR_TILES:-https://tiles.openfreemap.org}
       CSP_TILES: ${CSP_TILES:-https://tile.openstreetmap.org}
-      CSP_OSRM: ${VITE_OSRM_URL:-https://router.project-osrm.org}
+      CSP_OSRM: ${VITE_OSRM_URL:-https://routing.openstreetmap.de}
     ports:
       - "80:80"
       - "443:443"

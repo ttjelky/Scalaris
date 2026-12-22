@@ -39,7 +39,7 @@ class ActivitySerializer(serializers.ModelSerializer):
         many=True,
         write_only=True,
         required=False,
-        help_text='Список чекпоїнтів для кросу (category=cross).'
+        help_text='Список чекпоїнтів для кросу й полювання (category=cross, hunt).'
     )
     duration_seconds = serializers.IntegerField(
         required=False,
@@ -74,7 +74,7 @@ class ActivitySerializer(serializers.ModelSerializer):
         model = Activity
         fields = [
             'id', 'creator', 'title', 'description',
-            'latitude', 'longitude', 'started_at', 'category', 'created_at',
+            'latitude', 'longitude', 'started_at', 'category', 'kind', 'created_at',
             'live_status', 'geofence_radius_m', 'activated_at', 'completed_at',
             'participant_ids', 'participants', 'checkpoints',
             'checkpoints_data', 'duration_seconds', 'is_friends_only',
@@ -149,10 +149,12 @@ class ActivitySerializer(serializers.ModelSerializer):
 
         category = attrs.get('category')
         checkpoints_data = attrs.get('checkpoints_data')
-        if category == Activity.Category.CROSS:
+        if category and category != Activity.Category.GATHERING and attrs.get('kind'):
+            raise serializers.ValidationError({'kind': 'Вид є лише у збору.'})
+        if category in Activity.CHECKPOINT_CATEGORIES:
             if not checkpoints_data or len(checkpoints_data) < 2:
                 raise serializers.ValidationError(
-                    {"checkpoints_data": "Для кросу потрібно мінімум 2 чекпоїнти."}
+                    {"checkpoints_data": "Потрібно мінімум 2 чекпоїнти."}
                 )
             orders = [cp['order'] for cp in checkpoints_data]
             if sorted(orders) != list(range(1, len(orders) + 1)):
@@ -236,13 +238,14 @@ class ActivitySerializer(serializers.ModelSerializer):
                 status=Invitation.Status.ACCEPTED, responded_at=now,
             )
 
-        if activity.category == Activity.Category.CROSS and checkpoints_data:
+        if activity.category in Activity.CHECKPOINT_CATEGORIES and checkpoints_data:
             Checkpoint.objects.bulk_create([
                 Checkpoint(
                     activity=activity,
                     order=cp['order'],
                     point=Point(cp['longitude'], cp['latitude'], srid=4326),
                     radius_m=cp.get('radius_m', 30),
+                    name=cp.get('name', ''),
                 )
                 for cp in checkpoints_data
             ])
@@ -257,6 +260,8 @@ class ActivitySerializer(serializers.ModelSerializer):
         validated_data.pop('checkpoints_data', None)
         # тип активності після створення не змінюється — від нього залежить уся логіка
         validated_data.pop('category', None)
+        if instance.category != Activity.Category.GATHERING:
+            validated_data.pop('kind', None)
 
         changes = []
         lat = validated_data.pop('latitude', None)

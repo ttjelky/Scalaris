@@ -1,5 +1,6 @@
 import { formatClock } from '../../utils/activity';
 import { locale, plural, t } from '../../i18n';
+import PlaceBadge from '../ActivityGlyph/PlaceBadge';
 import { BackIcon, CloseIcon } from '../icons';
 import styles from './BottomSheet.module.css';
 
@@ -82,6 +83,10 @@ export default function SheetHeader({
   onFormClose,
   isPicking,
   onPickClose,
+  isFinding,
+  selectedPlace,
+  placeSub,
+  onPlaceBack,
   selectedOpen,
   onOpenBack,
   ongoingActivity,
@@ -106,11 +111,23 @@ export default function SheetHeader({
     );
   }
 
-  if (isPicking) {
+  if (isPicking || isFinding) {
     return (
       <>
-        <div className={styles.heroTitleBlockLeft}><h2 className={styles.heroTitle}>{t('Що почнемо?')}</h2></div>
+        <div className={styles.heroTitleBlockLeft}>
+          <h2 className={styles.heroTitle}>{isPicking ? t('Що почнемо?') : t('Знайти місце')}</h2>
+        </div>
         <BackButton onClick={onPickClose} Icon={CloseIcon} />
+      </>
+    );
+  }
+
+  if (selectedPlace) {
+    return (
+      <>
+        <PlaceBadge group={selectedPlace.group} size={48} />
+        <Title title={selectedPlace.name || t(selectedPlace.type)} sub={placeSub} />
+        <BackButton onClick={onPlaceBack} Icon={CloseIcon} />
       </>
     );
   }

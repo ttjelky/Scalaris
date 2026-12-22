@@ -34,7 +34,41 @@
   align-self: flex-start;
 }
 
-/* маршрут кросу: номери в порядку проходження, дотик прибирає */
+/* що обрано: назва місця й «моя позиція» в один рядок */
+.chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chosenName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+}
+
+.chosenName span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chosenName svg {
+  flex-shrink: 0;
+}
+
+.routeName {
+  overflow: hidden;
+  max-width: 140px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* обрані точки: номер або назва місця, дотик прибирає */
 .route {
   display: flex;
   gap: 6px;

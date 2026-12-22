@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { STEPS } from '../../pages/Home/hooks/useCreateFlow';
 import { DEFAULT_OPTIONS, optionsToBody, validateOptions } from '../../lib/activityOptions';
-import { CATEGORY_LABEL } from '../../lib/activityGlyphs';
+import { activityLabel, hasCheckpoints } from '../../lib/activities';
 import { t } from '../../i18n';
 import useCreateRequest from '../ActivityForms/useCreateRequest';
 import AboutZoneStep from './AboutZoneStep';
@@ -12,7 +12,7 @@ import styles from './CreateFlow.module.css';
 
 const INVITE_LIMIT = 8;
 const SUBMIT_LABEL = {
-  gathering: 'Зібратися', cross: 'Створити крос', quest: 'Почати квест', zone: 'Створити зону',
+  gathering: 'Зібратися', cross: 'Створити крос', quest: 'Почати квест', zone: 'Створити зону', hunt: 'Почати полювання',
 };
 // на якому кроці показати помилку поля
 const FIELD_STEP = {
@@ -21,6 +21,12 @@ const FIELD_STEP = {
   participants: 'who',
 };
 
+// скільки триває, якщо не міняти: полювання — це прогулянка, а не забіг
+const DEFAULT_MINUTES = { cross: 20, quest: 15, hunt: 60 };
+// місце буває більшим за точку на карті, тож зараховуємо здалеку
+const PLACE_RADIUS_M = 60;
+const POINT_RADIUS_M = 30;
+
 const EMPTY_ZONE = { title: '', schedule: '', description: '', friendsOnly: false };
 
 /**
@@ -28,7 +34,9 @@ const EMPTY_ZONE = { title: '', schedule: '', description: '', friendsOnly: fals
  * потім люди. Решта — під «Додатково» на останньому кроці.
  */
 export default function CreateFlow({ draft, flow, position, nearbyUsers, onLocate, onCreated }) {
-  const { type, step, points, radius } = draft;
+  const { type, kind, step, points, names, radius } = draft;
+  const many = hasCheckpoints(type);
+  const label = activityLabel({ category: type, kind });
   const steps = STEPS[type];
   const current = steps[step];
   const isLast = step === steps.length - 1;
@@ -37,16 +45,21 @@ export default function CreateFlow({ draft, flow, position, nearbyUsers, onLocat
   const { errors, setErrors, setError } = request;
   const [options, setOptions] = useState({ ...DEFAULT_OPTIONS, isOpen: draft.open });
   const [selected, setSelected] = useState([]);
-  // null — без обмеження часу (лише крос)
-  const [minutes, setMinutes] = useState(type === 'cross' ? 20 : 15);
-  const [zone, setZone] = useState(EMPTY_ZONE);
+  // null — без обмеження часу (крос і полювання)
+  const [minutes, setMinutes] = useState(DEFAULT_MINUTES[type] ?? 15);
+  const [zone, setZone] = useState({ ...EMPTY_ZONE, title: names[0] || '' });
 
   const start = points[0] || position;
 
   const validators = {
     place: () => {
-      if (type === 'cross') {
-        return points.length < 2 ? { checkpoints: t('Потрібно мінімум 2 чекпоінти — торкнись карти.') } : {};
+      if (many) {
+        if (points.length >= 2) return {};
+        return {
+          checkpoints: type === 'hunt'
+            ? t('Обери щонайменше два місця.')
+            : t('Потрібно мінімум 2 чекпоінти — торкнись карти.'),
+        };
       }
       return points.length ? {} : { location: t('Постав мітку на карті.') };
     },
@@ -76,14 +89,22 @@ export default function CreateFlow({ draft, flow, position, nearbyUsers, onLocat
         is_friends_only: zone.friendsOnly,
       };
     }
+    const common = optionsToBody(options, t(label));
     return {
-      ...optionsToBody(options, t(CATEGORY_LABEL[type])),
+      ...common,
       ...place,
+      ...(type === 'gathering' ? { kind, place_name: common.place_name || (names[0] || '').slice(0, 120) } : {}),
       participant_ids: selected,
       ...(type === 'quest' ? {} : { geofence_radius_m: 50 }),
       ...(type !== 'gathering' && minutes ? { duration_seconds: minutes * 60 } : {}),
-      ...(type === 'cross' ? {
-        checkpoints_data: points.map(([latitude, longitude], i) => ({ latitude, longitude, radius_m: 30, order: i + 1 })),
+      ...(many ? {
+        checkpoints_data: points.map(([latitude, longitude], i) => ({
+          latitude,
+          longitude,
+          radius_m: names[i] ? PLACE_RADIUS_M : POINT_RADIUS_M,
+          order: i + 1,
+          name: (names[i] || '').slice(0, 120),
+        })),
       } : {}),
     };
   };
@@ -116,13 +137,17 @@ export default function CreateFlow({ draft, flow, position, nearbyUsers, onLocat
         {current === 'place' && (
           <PlaceStep
             type={type}
+            kind={kind}
             points={points}
+            names={names}
+            position={position}
+            onAdd={flow.addPoint}
+            onPlaces={flow.setPlaces}
             radius={radius}
             onRadius={flow.setRadius}
             onRemove={flow.removePoint}
             onLocate={onLocate}
-            canLocate={Boolean(position)}
-            error={points.length >= (type === 'cross' ? 2 : 1) ? errors.radius : errors.checkpoints || errors.location}
+            error={points.length >= (many ? 2 : 1) ? errors.radius : errors.checkpoints || errors.location}
           />
         )}
         {current === 'when' && (
@@ -139,6 +164,8 @@ export default function CreateFlow({ draft, flow, position, nearbyUsers, onLocat
         {current === 'who' && (
           <WhoStep
             type={type}
+            label={label}
+            placeName={names[0]}
             options={options}
             onChange={setOptions}
             nearbyUsers={nearbyUsers}

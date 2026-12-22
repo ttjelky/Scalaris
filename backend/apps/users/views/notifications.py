@@ -50,6 +50,7 @@ class NotificationsView(APIView):
                     'title': activity.title,
                     'description': activity.description,
                     'category': activity.category,
+                    'kind': activity.kind,
                     'started_at': activity.started_at.isoformat(),
                     'duration_seconds': activity.duration_seconds,
                     'latitude': activity.point.y,

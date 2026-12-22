@@ -23,6 +23,7 @@ CATEGORY_LABELS = {
     Activity.Category.GATHERING: 'збір',
     Activity.Category.CROSS: 'крос',
     Activity.Category.QUEST: 'квест',
+    Activity.Category.HUNT: 'полювання',
 }
 
 

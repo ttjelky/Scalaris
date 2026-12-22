@@ -1,0 +1,101 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 8px;
+}
+
+.label {
+  composes: fieldLabel from '../../styles/controls.module.css';
+  margin: 0 0 8px;
+}
+
+.main {
+  composes: primary from '../../styles/controls.module.css';
+  width: 100%;
+  min-height: 58px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  composes: chip from '../../styles/controls.module.css';
+  padding: 0 14px 0 12px;
+}
+
+.toned,
+.toned:hover {
+  background: var(--tone);
+  color: var(--on-pastel);
+}
+
+.here {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event,
+.zone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 14px 8px 10px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--tone) 26%, var(--card));
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: var(--press);
+}
+
+.zone {
+  --tone: var(--pin-zone);
+  background: var(--soft);
+}
+
+.eventGlyph,
+.zoneGlyph {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-sm);
+  background: var(--tone);
+  color: var(--on-pastel);
+}
+
+.eventText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 0.9375rem;
+}
+
+.eventText span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.note {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}

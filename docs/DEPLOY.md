@@ -62,7 +62,7 @@ dc run --rm --no-deps --entrypoint python backend manage.py generate_vapid_keys
 
 **Discord.** У [Developer Portal](https://discord.com/developers/applications) додай redirect `https://ТВІЙ_ДОМЕН/oauth/discord/callback` і заповни `DISCORD_CLIENT_ID` та `DISCORD_CLIENT_SECRET`.
 
-**Карта й маршрути.** Карта — векторна, з [OpenFreeMap](https://openfreemap.org): безкоштовно й без ключа, але без гарантій роботи. Якщо він недоступний або в браузері немає WebGL, застосунок показує тайли OpenStreetMap. Маршрути рахує публічний OSRM — він годиться лише для демо, тож перед справжнім запуском задай свій `VITE_OSRM_URL`. Власний сервер векторної карти — `VITE_VECTOR_TILES` і `CSP_VECTOR_TILES`, власні растрові тайли — `VITE_MAP_TILES` і `CSP_TILES` (у `CSP_*` — адреса сервера без шляху; без неї браузер заблокує карту).
+**Карта й маршрути.** Карта — векторна, з [OpenFreeMap](https://openfreemap.org): безкоштовно й без ключа, але без гарантій роботи. Якщо він недоступний або в браузері немає WebGL, застосунок показує тайли OpenStreetMap. Пішохідні маршрути рахує публічний сервер OpenStreetMap — він годиться лише для невеликого навантаження, тож перед справжнім запуском задай свій `VITE_OSRM_URL`. Власний сервер векторної карти — `VITE_VECTOR_TILES` і `CSP_VECTOR_TILES`, власні растрові тайли — `VITE_MAP_TILES` і `CSP_TILES` (у `CSP_*` — адреса сервера без шляху; без неї браузер заблокує карту).
 
 ## 4. Резервні копії
 

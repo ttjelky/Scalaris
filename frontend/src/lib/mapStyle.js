@@ -2,6 +2,8 @@
 // CSS-змінних, тому кольори карти — виняток із правила «лише tokens.css»: вони тут.
 // Тони ті самі, що в токенах: вода — sky, парки — lime, головні дороги — peach.
 
+import { PLACES_LAYER, groupExpression, placesFilter } from './places';
+
 const LIGHT = {
   land: '#f4f4f1',
   built: '#eeeeea',
@@ -19,7 +21,6 @@ const LIGHT = {
   label: '#4b4b4b',
   labelSoft: '#80807b',
   waterLabel: '#3f7f95',
-  parkLabel: '#5d7a24',
   halo: '#ffffff',
 };
 
@@ -40,8 +41,19 @@ const DARK = {
   label: '#c4c4c8',
   labelSoft: '#8c8c93',
   waterLabel: '#6fb3ca',
-  parkLabel: '#97b85a',
   halo: '#17181b',
+};
+
+// Місця тихіші за маркери активностей: дрібні кружечки в приглушених тонах
+export const PLACE_COLORS = {
+  light: {
+    cafe: '#f2c08a', food: '#f3aa9b', nature: '#b5d97a', sport: '#a5d8c0', culture: '#c3bff0',
+    transit: '#a4d9ee', shop: '#d3d4d8', ring: '#ffffff', glyph: '#2b2b2b', label: '#4b4b4b',
+  },
+  dark: {
+    cafe: '#8a6338', food: '#8b5348', nature: '#55722c', sport: '#3f7560', culture: '#605b98',
+    transit: '#34718a', shop: '#4b4d55', ring: '#17181b', glyph: '#f4f4f1', label: '#b4b4ba',
+  },
 };
 
 const MINOR = ['minor', 'service', 'track'];
@@ -50,10 +62,11 @@ const isClass = (...names) => ['in', ['get', 'class'], ['literal', names.flat()]
 const byZoom = (...stops) => ['interpolate', ['exponential', 1.5], ['zoom'], ...stops];
 
 /**
- * @param {{ theme: 'light' | 'dark', host: string, lang: string }} params
+ * @param {{ theme: 'light' | 'dark', host: string, lang: string, places?: string[] }} params
  *   host — сервер у форматі OpenFreeMap: /planet (TileJSON) і /fonts
+ *   places — які групи місць показувати (lib/places.js); порожньо — жодних
  */
-export function buildMapStyle({ theme, host, lang }) {
+export function buildMapStyle({ theme, host, lang, places = [] }) {
   const c = theme === 'dark' ? DARK : LIGHT;
   const name = ['coalesce', ['get', `name:${lang}`], ['get', 'name']];
   const layer = (id, type, sourceLayer, rest) => ({
@@ -108,12 +121,29 @@ export function buildMapStyle({ theme, host, lang }) {
         color: c.labelSoft,
         layout: { 'symbol-placement': 'line' },
       }),
-      label('park-label', 'poi', {
+      ...(places.length ? [layer(PLACES_LAYER, 'symbol', 'poi', {
         minzoom: 14,
-        filter: ['all', isClass('park', 'stadium', 'pitch', 'garden'), ['<=', ['get', 'rank'], 25]],
-        size: 11.5,
-        color: c.parkLabel,
-      }),
+        filter: placesFilter(places),
+        layout: {
+          'icon-image': ['concat', 'place-', groupExpression(), `-${theme}`],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 17, 1.1],
+          'icon-padding': ['interpolate', ['linear'], ['zoom'], 14, 9, 16, 3],
+          // тісно — лишаємо значок без підпису
+          'text-optional': true,
+          'text-field': name,
+          'text-font': ['Noto Sans Regular'],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10.5, 17, 12.5],
+          'text-max-width': 8,
+          'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+          'text-radial-offset': 1.15,
+          'text-justify': 'auto',
+          // магазини й транспорт поступаються тим, куди ходять разом
+          'symbol-sort-key': ['+', ['get', 'rank'], ['match', groupExpression(), ['shop', 'transit'], 60, 0]],
+        },
+        paint: {
+          'text-color': PLACE_COLORS[theme].label, 'text-halo-color': c.halo, 'text-halo-width': 1.4,
+        },
+      })] : []),
       label('district-label', 'place', {
         maxzoom: 16,
         filter: isClass('suburb', 'quarter', 'neighbourhood', 'village'),

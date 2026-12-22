@@ -9,19 +9,13 @@ import {
 } from '../../api/notifications';
 import PageTopbar from '../../components/PageTopbar/PageTopbar';
 import useNotifications from '../../hooks/useNotifications';
+import { activityLabel } from '../../lib/activities';
 import { formatDurationLong, formatMeters } from '../../utils/activity';
 import { parseApiError } from '../../utils/apiErrors';
 import { locale, t } from '../../i18n';
 // Сповіщення й заблоковані — однакові списки людей, стилі спільні
 import Avatar from '../../components/Avatar/Avatar';
 import styles from '../../styles/listPage.module.css';
-
-const CATEGORY = {
-  gathering: { label: 'Збір', tone: 'var(--tone-gathering)' },
-  cross: { label: 'Крос', tone: 'var(--tone-cross)' },
-  quest: { label: 'Квест', tone: 'var(--tone-quest)' },
-  zone: { label: 'Ігрова зона', tone: 'var(--tone-zone)' },
-};
 
 function timeAgo(isoString) {
   const seconds = Math.floor((Date.now() - new Date(isoString).getTime()) / 1000);
@@ -37,7 +31,7 @@ function timeAgo(isoString) {
 
 function invitationMeta(activity) {
   if (!activity) return t('запрошує на активність');
-  return t('запрошує на «{title}»', { title: activity.title || t(CATEGORY[activity.category]?.label || 'активність') });
+  return t('запрошує на «{title}»', { title: activity.title || t(activityLabel(activity)) });
 }
 
 export default function Notifications() {
@@ -158,7 +152,6 @@ export default function Notifications() {
               const isActing = actingId === n.id;
               const isFriendRequest = n.type === 'friend_request';
               const activity = n.activity;
-              const category = activity && CATEGORY[activity.category];
 
               return (
                 <li key={n.id} className={styles.card}>
@@ -178,9 +171,9 @@ export default function Notifications() {
                   {/* деталі запрошення — щоб вирішити, не відкриваючи карту */}
                   {!isFriendRequest && activity && (
                     <div className={styles.details}>
-                      {category && (
-                        <span className={styles.tag} style={{ '--tone': category.tone }}>{t(category.label)}</span>
-                      )}
+                      <span className={styles.tag} style={{ '--tone': `var(--tone-${activity.category})` }}>
+                        {t(activityLabel(activity))}
+                      </span>
                       {activity.distance_m != null && (
                         <span className={styles.tag}>{t('{d} від тебе', { d: formatMeters(activity.distance_m) })}</span>
                       )}

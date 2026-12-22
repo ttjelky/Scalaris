@@ -30,6 +30,19 @@ class Activity(models.Model):
         CROSS = 'cross', 'Крос'
         ZONE = 'zone', 'Ігрова зона'
         QUEST = 'quest', 'Квест'
+        # «Полювання» — обійти місця в будь-якому порядку; хто перший знайшов усі
+        HUNT = 'hunt', 'Полювання'
+
+    class Kind(models.TextChoices):
+        """Навіщо збираємось. Правила в усіх зборів однакові, тож це не категорія:
+        від виду залежать лише назва, малюнок і які місця пропонувати."""
+        COFFEE = 'coffee', 'Кава'
+        FOOD = 'food', 'Поїсти'
+        WALK = 'walk', 'Прогулянка'
+        BALL = 'ball', 'М’яч'
+        WORKOUT = 'workout', 'Тренування'
+        GAMES = 'games', 'Настілки'
+        CULTURE = 'culture', 'Культура'
 
     class LiveStatus(models.TextChoices):
         PENDING = 'pending', 'Очікує підтверджень'
@@ -47,6 +60,10 @@ class Activity(models.Model):
     point = models.PointField(geography=True)
     started_at = models.DateTimeField()
     category = models.CharField(max_length=20, choices=Category.choices)
+    kind = models.CharField(
+        max_length=20, choices=Kind.choices, blank=True, default='',
+        help_text='Вид збору; порожньо — просто збір або інша категорія',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     live_status = models.CharField(
@@ -102,7 +119,9 @@ class Activity(models.Model):
         return f"{self.title} ({self.creator})"
 
     # Категорії з учасниками, які рухаються (позиція рахується в прогрес)
-    TIMED_CATEGORIES = ('cross', 'quest')
+    TIMED_CATEGORIES = ('cross', 'quest', 'hunt')
+    # Категорії, де проходять чекпоінти: крос — по черзі, полювання — у будь-якому порядку
+    CHECKPOINT_CATEGORIES = ('cross', 'hunt')
 
     @property
     def ends_at(self):
@@ -178,7 +197,7 @@ class Activity(models.Model):
         Завершити, коли всі свою частину зробили:
           • збір — усі, хто прийняв запрошення, на місці (автор у списку
             запрошених не фігурує, тож враховуємо лише запрошених);
-          • крос — усі учасники, разом з автором, пройшли останній чекпоінт.
+          • крос і полювання — усі учасники, разом з автором, пройшли всі чекпоінти.
         Квест завершується лише за часом: хто пройде більше.
         """
         if self.live_status != self.LiveStatus.ACTIVE:
@@ -189,7 +208,7 @@ class Activity(models.Model):
         if self.category == self.Category.GATHERING:
             running = running.exclude(to_user_id=self.creator_id)
             unfinished = running.filter(status=Invitation.Status.ACCEPTED)
-        elif self.category == self.Category.CROSS:
+        elif self.category in self.CHECKPOINT_CATEGORIES:
             unfinished = running.filter(finished_at__isnull=True)
         else:
             return
@@ -208,6 +227,7 @@ class Checkpoint(models.Model):
         help_text='Порядок проходження (1, 2, 3 …)'
     )
     point = models.PointField(geography=True)
+    name = models.CharField(max_length=120, blank=True, help_text='Назва місця на карті, якщо точка — це місце')
     radius_m = models.PositiveIntegerField(
         default=30,
         help_text='Радіус (м) навколо чекпоїнту для вважання його пройденим'

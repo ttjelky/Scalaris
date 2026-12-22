@@ -1,3 +1,4 @@
+import { hasCheckpoints } from '../../lib/activities';
 import { startDate } from '../../lib/activityOptions';
 import { t } from '../../i18n';
 import form from '../../styles/sheetForm.module.css';
@@ -12,6 +13,8 @@ const WHEN = [
   { value: 'custom', label: 'Обрати час' },
 ];
 const DURATIONS = [10, 15, 20, 30, 60];
+// місця треба ще знайти — коротше за пів години не встигнути
+const HUNT_DURATIONS = [30, 60, 120, 180];
 
 function localInputValue(date) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -40,17 +43,17 @@ function Choice({ label, options, value, onChange }) {
   );
 }
 
-/** «Коли»: старт, а для кросу й квесту — ще й скільки триває. */
+/** «Коли»: старт, а для кросу, квесту й полювання — ще й скільки триває. */
 export default function WhenStep({ type, options, onChange, minutes, onMinutes, weatherAt, errors }) {
   const setWhen = (when) => onChange({
     ...options,
     when,
     custom: when === 'custom' && !options.custom ? localInputValue(new Date(Date.now() + 2 * 3600000)) : options.custom,
   });
-  const durations = DURATIONS.map((m) => ({
+  const durations = (type === 'hunt' ? HUNT_DURATIONS : DURATIONS).map((m) => ({
     value: m, label: m >= 60 ? t('{n} год', { n: m / 60 }) : t('{n} хв', { n: m }),
   }));
-  if (type === 'cross') durations.push({ value: null, label: t('Без обмеження часу') });
+  if (hasCheckpoints(type)) durations.push({ value: null, label: t('Без обмеження часу') });
 
   return (
     <>

@@ -45,7 +45,7 @@
 			# OpenStreetMap вимагає Referer, тож зовсім його прибирати не можна
 			Referrer-Policy strict-origin-when-cross-origin
 			Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=()"
-			Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$CSP_TILES:https://tile.openstreetmap.org}; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com {$CSP_VECTOR_TILES:https://tiles.openfreemap.org} {$CSP_OSRM:https://router.project-osrm.org}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$CSP_TILES:https://tile.openstreetmap.org}; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com {$CSP_VECTOR_TILES:https://tiles.openfreemap.org} {$CSP_OSRM:https://routing.openstreetmap.de}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		}
 
 		# немає такого файлу збірки — чесний 404, а не index.html

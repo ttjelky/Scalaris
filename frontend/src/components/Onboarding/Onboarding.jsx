@@ -7,13 +7,13 @@ import styles from './Onboarding.module.css';
 import { ONBOARDING_KEY } from '../../lib/onboarding';
 
 const ACTIVITIES = [
-  { id: 'gathering', title: 'Збір', text: 'Обери точку й запроси людей. Хто дійде — позначиться «на місці».' },
+  { id: 'gathering', title: 'Зустрітися', text: 'Кава, прогулянка, м’яч чи настілки. Обери справжнє місце на карті й поклич людей.' },
+  { id: 'hunt', title: 'Полювання', text: 'Кілька місць поруч, будь-який порядок. Хто перший обійшов усі — переміг.' },
   { id: 'cross', title: 'Крос', text: 'Маршрут із чекпоінтів. Проходь їх по черзі, поки не скінчився час.' },
-  { id: 'zone', title: 'Ігрова зона', text: 'Місце на карті, де постійно грають. Видно всім або лише друзям.' },
   { id: 'quest', title: 'Квест', text: 'Хто пройде найбільше кілометрів за відведений час — той переміг.' },
 ];
 
-/** Перший запуск: що таке Scalaris, чотири активності й приватність. */
+/** Перший запуск: що таке Scalaris, чим зайнятися й приватність. */
 export default function Onboarding({ onDone }) {
   const [step, setStep] = useState(0);
   const finish = () => {

@@ -1,6 +1,7 @@
+import { useMemo } from 'react';
 import { Circle, Marker, Polyline, Tooltip } from 'react-leaflet';
 
-import { gatheringIcon } from './icons';
+import { makeActivityPin } from './icons';
 import useOsrmRoute from './useOsrmRoute';
 import './GatheringLayer.module.css';
 
@@ -34,6 +35,9 @@ export default function GatheringLayer({ gathering, position }) {
     Boolean(gathering?.point) && hasPoint,
   );
 
+  const kind = gathering?.kind;
+  const icon = useMemo(() => makeActivityPin('gathering', { kind, mine: true, live: true, big: true }), [kind]);
+
   if (!gathering || !(isZone || hasPoint)) return null;
 
   return (
@@ -46,7 +50,7 @@ export default function GatheringLayer({ gathering, position }) {
           pathOptions={ZONE_PATH_OPTIONS}
         />
       ) : (
-        <Marker position={gathering.point} icon={gatheringIcon}>
+        <Marker position={gathering.point} icon={icon}>
           <Tooltip permanent direction="top" offset={[0, -60]} className="map-gathering-label">
             {gathering.title || t('Збір')}
           </Tooltip>
